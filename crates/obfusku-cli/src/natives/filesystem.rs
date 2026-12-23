@@ -265,7 +265,7 @@ pub fn load(root: &Rc<PathBuf>) -> Natives {
         str_to(bytes_type()),
         1,
         on_path(root, "⌁↓⌭", |p| {
-            std::fs::read(p).map(|data| Value::Bytes(Rc::from(data)))
+            std::fs::read(p).map(|data| Value::Bytes(Rc::new(data)))
         }),
     );
     let bytes_root = Rc::clone(root);
@@ -287,6 +287,7 @@ mod tests {
     use super::*;
     use crate::project::scratch::Scratch;
     use obfusku_runtime::Text;
+    use obfusku_runtime::eval::apply_value;
 
     fn fs(root: &Path) -> Natives {
         load(&Rc::new(root.to_path_buf()))
@@ -298,14 +299,14 @@ mod tests {
             let Value::Native(f) = &v else {
                 panic!("applied too many arguments")
             };
-            v = (f.func)(Value::Str(Text::from(*a)))?;
+            v = apply_value(&Value::Native(f.clone()), Value::Str(Text::from(*a)))?;
         }
         Ok(v)
     }
 
     fn failure_tag(r: &Result<Value, Raised>) -> String {
         match r {
-            Err(Raised(Value::Adt { args, .. })) => match &args[0] {
+            Err(Raised(Value::Adt(a))) => match &a.args[0] {
                 Value::Str(s) => s.to_string(),
                 other => panic!("{other:?}"),
             },
@@ -460,7 +461,11 @@ mod tests {
         let Value::Native(w) = &write else {
             panic!("expected a native")
         };
-        (w.func)(Value::Bytes(Rc::from(vec![0u8, 255, 7]))).unwrap();
+        apply_value(
+            &Value::Native(w.clone()),
+            Value::Bytes(Rc::new(vec![0u8, 255, 7])),
+        )
+        .unwrap();
         let read = call(&n, "⌁↓⌭", &["blob"]).unwrap();
         assert!(matches!(&read, Value::Bytes(b) if **b == [0u8, 255, 7]));
     }

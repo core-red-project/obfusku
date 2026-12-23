@@ -1,6 +1,6 @@
 //! Recursion and the interactions that make it hard: letrec groups with capture, mutation and tail calls, and mutual recursion.
 
-use crate::support::{as_int, run_err, run_ok};
+use crate::support::{as_int, run_err, run_full_ok, run_ok};
 use obfusku_runtime::Value;
 
 #[test]
@@ -153,4 +153,28 @@ fn both_letrec_group_members_rebind_the_same_shared_cell_with_correct_interleavi
          result ≔ a(two)\n❧";
     let v = run_ok(source);
     assert!(matches!(v, Value::Bool(false)), "{v:?}");
+}
+
+#[test]
+fn local_recursive_functions_capture_outer_values_and_each_other() {
+    let v = run_full_ok(
+        "λsum(base: ⟁, limit: ⟁): ⟁ → (\n  λeven(i: ⟁, acc: ⟁): ⟁ → ⟡ (i ≥ limit) {\n    ◉ → acc ⟢\n    ◎ → odd(i ✚ 1, acc ✚ base)\n  }\n  λodd(i: ⟁, acc: ⟁): ⟁ → even(i ✚ 1, acc)\n  even(0, 0)\n)\nresult ≔ sum(5, 10)\n❧",
+    );
+    assert_eq!(as_int(v), 25);
+}
+
+#[test]
+fn a_closure_keeps_the_values_bound_where_it_was_made() {
+    let v = run_full_ok(
+        "λnest(a: ⟁): ⟁ → (\n  x ≔ a ✚ 1\n  f ≔ λ(b: ⟁) → (\n    y ≔ b ✚ x\n    g ≔ λ(c: ⟁) → a ✚ x ✚ y ✚ c\n    g(y)\n  )\n  z ≔ (\n    w ≔ f(10)\n    w ✚ x\n  )\n  z ✚ f(z) ✚ x\n)\nresult ≔ nest(7)\n❧",
+    );
+    assert_eq!(as_int(v), 216);
+}
+
+#[test]
+fn a_local_recursive_function_can_outlive_its_group_and_be_passed_around() {
+    let v = run_full_ok(
+        "λmake(step: ⟁): (⟁ → ⟁) → (\n  λcount(n: ⟁): ⟁ → ⟡ (n ≡ 0) {\n    ◉ → 0 ⟢\n    ◎ → (\n      again ≔ count\n      wrap ≔ λ(m: ⟁) → again(m)\n      step ✚ wrap(n ☠︎ 1)\n    )\n  }\n  count\n)\nf ≔ make(3)\nresult ≔ f(4)\n❧",
+    );
+    assert_eq!(as_int(v), 12);
 }

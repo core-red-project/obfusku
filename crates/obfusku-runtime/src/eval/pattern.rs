@@ -20,13 +20,13 @@ pub(super) fn bind_pattern(pattern: &Pat, scrutinee: &Value, out: &mut Vec<Value
         Pat::Con { tag, args } => match scrutinee {
             // Interned tags make the pointer check the usual hit; the text
             // comparison covers tags built outside the compiler.
-            Value::Adt {
-                tag: vtag,
-                args: vargs,
-            } if (Rc::ptr_eq(vtag, tag) || **vtag == **tag) && vargs.len() == args.len() => args
-                .iter()
-                .zip(vargs.iter())
-                .all(|(p, v)| bind_pattern(p, v, out)),
+            Value::Adt(v)
+                if (Rc::ptr_eq(&v.tag, tag) || *v.tag == **tag) && v.args.len() == args.len() =>
+            {
+                args.iter()
+                    .zip(&v.args)
+                    .all(|(p, v)| bind_pattern(p, v, out))
+            }
             _ => false,
         },
     }
@@ -38,10 +38,7 @@ mod tests {
     use crate::ir::intern;
 
     fn adt(tag: &str, args: Vec<Value>) -> Value {
-        Value::Adt {
-            tag: Rc::from(tag),
-            args: Rc::from(args),
-        }
+        Value::adt(Rc::from(tag), args)
     }
 
     fn con(tag: &str, args: Vec<Pat>) -> Pat {

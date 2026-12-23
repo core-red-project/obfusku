@@ -63,7 +63,7 @@ fn show_into(v: &Value, out: &mut String) {
         }
         Value::Array(a) => {
             out.push('[');
-            show_seq(a.to_vec().iter(), out);
+            show_seq(a.iter(), out);
             out.push(']');
         }
         Value::Map(m) => {
@@ -90,7 +90,7 @@ fn show_into(v: &Value, out: &mut String) {
             }
             out.push('"');
         }
-        Value::Adt { tag, args } => show_adt(v, tag, args, out),
+        Value::Adt(adt) => show_adt(v, &adt.tag, &adt.args, out),
     }
 }
 
@@ -137,8 +137,9 @@ fn show_adt(v: &Value, tag: &str, args: &[Value], out: &mut String) {
 fn show_list(list: &Value, out: &mut String) {
     let mut depth = 0;
     let mut current = list.clone();
-    while let Value::Adt { tag, args } = &current {
-        if !is_cons(tag, args) {
+    while let Value::Adt(adt) = &current {
+        let args = &adt.args;
+        if !is_cons(&adt.tag, args) {
             break;
         }
         out.push_str("⁝(");
@@ -159,10 +160,7 @@ mod tests {
     use std::rc::Rc;
 
     fn adt(tag: &str, args: Vec<Value>) -> Value {
-        Value::Adt {
-            tag: Rc::from(tag),
-            args: Rc::from(args),
-        }
+        Value::adt(Rc::from(tag), args)
     }
 
     #[test]
@@ -196,7 +194,7 @@ mod tests {
         let set = Value::Set(PMap::new().insert(Value::Int(1), Value::Unit));
         assert_eq!(show(&set), "Set[1]");
         assert_eq!(
-            show(&Value::Bytes(Rc::from([0xab_u8, 0x01].as_slice()))),
+            show(&Value::Bytes(Rc::new(vec![0xab_u8, 0x01]))),
             "⌭\"ab01\""
         );
     }
@@ -252,10 +250,7 @@ mod tests {
 
     #[test]
     fn functions_render_without_internals() {
-        let native = Value::Native(Rc::new(crate::value::NativeFn {
-            name: "f".into(),
-            func: Box::new(Ok),
-        }));
+        let native = crate::value::NativeFn::value("f", 1, Rc::new(|a| Ok(a[0].clone())));
         assert_eq!(show(&native), "<native f>");
     }
 }

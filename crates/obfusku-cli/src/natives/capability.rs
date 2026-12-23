@@ -85,10 +85,11 @@ fn denial_message(name: &str, family: &str) -> String {
 /// A native that raises `PermissionDenied` when called, with the declared fix.
 fn denial(name: &str, family: &str) -> Value {
     let message = denial_message(name, family);
-    Value::Native(std::rc::Rc::new(NativeFn {
-        name: name.to_string(),
-        func: Box::new(move |_| Err(Raised(failure("PermissionDenied", &message)))),
-    }))
+    NativeFn::value(
+        name.to_string(),
+        1,
+        std::rc::Rc::new(move |_| Err(Raised(failure("PermissionDenied", &message)))),
+    )
 }
 
 /// Replaces every denied native's value with one that raises, so a use that
@@ -128,6 +129,7 @@ pub fn denied_uses(module: &Module, denied: &HashMap<&str, &str>) -> Vec<Diagnos
 mod tests {
     use super::*;
     use obfusku_diagnostics::SourceMap;
+    use obfusku_runtime::eval::apply_value;
 
     fn caps(f: impl FnOnce(&mut Capabilities)) -> Capabilities {
         let mut c = Capabilities::ALL;
@@ -186,7 +188,7 @@ mod tests {
         let Value::Native(n) = &values["⌁↓⎈"] else {
             panic!("expected a native")
         };
-        let err = (n.func)(Value::Unit).unwrap_err();
+        let err = apply_value(&Value::Native(n.clone()), Value::Unit).unwrap_err();
         let text = format!("{err:?}");
         assert!(
             text.contains("PermissionDenied") && text.contains("'env' capability"),

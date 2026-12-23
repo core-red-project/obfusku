@@ -15,7 +15,7 @@
 
 use obfusku_core::ast::TypeDecl;
 use obfusku_core::exception::BUILTIN_EXCEPTIONS;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -41,6 +41,8 @@ struct Table {
 
 thread_local! {
     static TABLE: RefCell<Table> = RefCell::new(Table::builtin());
+    /// Bumped by every [`register`], which invalidates each [`FieldCache`].
+    static GENERATION: Cell<u64> = const { Cell::new(0) };
 }
 
 impl Table {
@@ -80,6 +82,7 @@ impl Table {
 /// program evaluated on this thread) replaces the earlier declaration of
 /// the same name; `Exception` only ever gains variants.
 pub fn register(decls: &[TypeDecl]) {
+    GENERATION.set(GENERATION.get() + 1);
     TABLE.with(|t| {
         let mut t = t.borrow_mut();
         for td in decls {
@@ -104,6 +107,27 @@ pub fn variant(tag: &str) -> Option<VariantMeta> {
 #[must_use]
 pub fn ordinal(tag: &str) -> Option<usize> {
     TABLE.with(|t| t.borrow().variants.get(tag).map(|m| m.ordinal))
+}
+
+/// Where one field access last found its field. A site almost always sees
+/// one record type, so this turns a hashed, by-name lookup into two compares.
+#[derive(Debug, Default)]
+pub struct FieldCache(RefCell<Option<(u64, Rc<str>, usize)>>);
+
+impl FieldCache {
+    /// [`field_index`] for `name`, which must be the same on every call.
+    pub(crate) fn index(&self, tag: &Rc<str>, name: &str) -> Option<usize> {
+        let generation = GENERATION.get();
+        if let Some((seen, cached, index)) = &*self.0.borrow()
+            && *seen == generation
+            && Rc::ptr_eq(cached, tag)
+        {
+            return Some(*index);
+        }
+        let index = field_index(tag, name)?;
+        *self.0.borrow_mut() = Some((generation, Rc::clone(tag), index));
+        Some(index)
+    }
 }
 
 /// Position of field `name` in the record constructed by `tag`.
@@ -156,6 +180,21 @@ mod tests {
         assert_eq!(field_index("VmPoint", "y"), Some(1));
         assert_eq!(field_index("VmPoint", "z"), None);
         assert_eq!(field_index("VmColorless", "x"), None);
+    }
+
+    #[test]
+    fn a_field_cache_follows_the_tag_and_redeclarations() {
+        register(&[
+            decl("VmA", &[("VmA", Some(&["x", "y"]))]),
+            decl("VmB", &[("VmB", Some(&["y"]))]),
+        ]);
+        let (a, b): (Rc<str>, Rc<str>) = (Rc::from("VmA"), Rc::from("VmB"));
+        let cache = FieldCache::default();
+        assert_eq!(cache.index(&a, "y"), Some(1));
+        assert_eq!(cache.index(&a, "y"), Some(1));
+        assert_eq!(cache.index(&b, "y"), Some(0));
+        register(&[decl("VmA", &[("VmA", Some(&["y", "x"]))])]);
+        assert_eq!(cache.index(&a, "y"), Some(0));
     }
 
     #[test]

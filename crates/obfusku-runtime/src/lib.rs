@@ -30,7 +30,7 @@
 //! | `value` | [`Value`], closures and natives |
 //! | `ir` | the resolved tree the evaluator runs |
 //! | `eval` | the evaluator: trampoline, limits, traces |
-//! | `env` | lexical environments (frame chains) |
+//! | `env` | activation frames |
 //! | `ops` | generated ordering and rendering ([`show`]) |
 //! | `persistent` | immutable data structures: [`PVec`], [`PMap`], [`Text`] |
 //! | `variants` | constructor order and record fields, known at run time |
@@ -52,4 +52,4 @@ pub use program::{
     Evaluated, Fault, closure_from_core, evaluate, evaluate_with_prelude,
     evaluate_with_prelude_traced,
 };
-pub use value::{NativeFn, Value};
+pub use value::{Adt, Group, NativeFn, NativeImpl, Value};

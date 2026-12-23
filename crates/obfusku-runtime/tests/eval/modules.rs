@@ -65,10 +65,7 @@ fn dropping_a_long_cons_chain_needs_no_deep_stack() {
         .spawn(|| {
             let mut list = Value::Unit;
             for i in 0..300_000 {
-                list = Value::Adt {
-                    tag: Rc::from("⁝"),
-                    args: Rc::from(vec![Value::Int(i), list]),
-                };
+                list = Value::adt(Rc::from("⁝"), vec![Value::Int(i), list]);
             }
             drop(list);
         })

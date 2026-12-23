@@ -134,7 +134,7 @@ pub fn load() -> Natives {
                 .lock()
                 .read_to_end(&mut buffer)
                 .map_err(|e| io_fail("readAllBytes", &e))?;
-            Ok(Value::Bytes(Rc::from(buffer)))
+            Ok(Value::Bytes(Rc::new(buffer)))
         }),
     );
     r.add_mono(
@@ -203,6 +203,7 @@ pub fn load() -> Natives {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use obfusku_runtime::eval::apply_value;
 
     fn call(
         natives: &Natives,
@@ -210,7 +211,7 @@ mod tests {
         arg: Value,
     ) -> Result<Value, obfusku_runtime::eval::Raised> {
         match &natives.1[name] {
-            Value::Native(n) => (n.func)(arg),
+            Value::Native(_) => apply_value(&natives.1[name], arg),
             other => panic!("expected {name} to be a native, got {other:?}"),
         }
     }

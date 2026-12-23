@@ -17,7 +17,8 @@
 //! - `⇋ : List<t> → Array<t>` · `⇌ : Array<t> → List<t>`
 //!
 //! Map — `⍬` empty · `⊎` insert · `⊖` remove · `⌕` lookup (`Optional`) ·
-//! `⊛` size · `⌸` keys · `⌹` values.
+//! `⊛` size · `⌸` keys · `⌹` values ·
+//! `⍇` smallest key (`Optional`).
 //! Set — `⍭` empty · `⊌` insert · `⊝` remove · `∈` member · `⊚` size ·
 //! `⌻` elements.
 
@@ -187,7 +188,7 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         2,
         Rc::new(|a| {
             let mut out = Vec::new();
-            for x in array_arg("⊡", &a[1])?.to_vec() {
+            for x in array_arg("⊡", &a[1])?.iter().cloned() {
                 out.push(apply_value(&a[0], x)?);
             }
             Ok(Value::Array(PVec::from_vec(out)))
@@ -204,7 +205,7 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         2,
         Rc::new(|a| {
             let mut out = Vec::new();
-            for x in array_arg("⊟", &a[1])?.to_vec() {
+            for x in array_arg("⊟", &a[1])?.iter().cloned() {
                 match apply_value(&a[0], x.clone())? {
                     Value::Bool(true) => out.push(x),
                     Value::Bool(false) => {}
@@ -229,7 +230,7 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         3,
         Rc::new(|a| {
             let mut acc = a[1].clone();
-            for x in array_arg("⊞", &a[2])?.to_vec() {
+            for x in array_arg("⊞", &a[2])?.iter().cloned() {
                 let partial = apply_value(&a[0], acc)?;
                 acc = apply_value(&partial, x)?;
             }
@@ -382,6 +383,14 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         Rc::new(|a| Ok(Value::Int(map_arg("⊛", &a[0])?.len() as i64))),
     );
     r.add(
+        "⍇",
+        &[0, 1],
+        &[],
+        func(map_of(k.clone(), v.clone()), optional_of(k.clone())),
+        1,
+        Rc::new(|a| Ok(optional(map_arg("⍇", &a[0])?.first_key().cloned()))),
+    );
+    r.add(
         "⌸",
         &[0, 1],
         &[],
@@ -488,7 +497,7 @@ mod tests {
         let mut cur = values.get(name).unwrap().clone();
         for a in args {
             cur = match &cur {
-                Value::Native(f) => (f.func)(a)?,
+                Value::Native(_) => apply_value(&cur, a)?,
                 other => panic!("expected a native, got {other:?}"),
             };
         }
@@ -573,9 +582,9 @@ mod tests {
         .unwrap();
         let m = call("⊎", vec![m, Value::Int(1), Value::Int(10)]).unwrap();
         let found = call("⌕", vec![m.clone(), Value::Int(1)]).unwrap();
-        assert!(matches!(found, Value::Adt { ref tag, .. } if &**tag == "⧫"));
+        assert!(matches!(found, Value::Adt(ref a) if &*a.tag == "⧫"));
         let missing = call("⌕", vec![m.clone(), Value::Int(9)]).unwrap();
-        assert!(matches!(missing, Value::Adt { ref tag, .. } if &**tag == "⦰"));
+        assert!(matches!(missing, Value::Adt(ref a) if &*a.tag == "⦰"));
         let keys = vec_from_list("test", &call("⌸", vec![m.clone()]).unwrap()).unwrap();
         assert!(matches!(keys.as_slice(), [Value::Int(1), Value::Int(2)]));
         let removed = call("⊖", vec![m.clone(), Value::Int(1)]).unwrap();

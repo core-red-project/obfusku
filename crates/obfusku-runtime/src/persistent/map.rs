@@ -231,6 +231,16 @@ impl PMap {
         }
     }
 
+    /// The smallest key; O(log n), so a map can serve as a priority queue.
+    #[must_use]
+    pub fn first_key(&self) -> Option<&Value> {
+        let mut n = self.root.as_ref()?;
+        while let Some(left) = n.left.as_ref() {
+            n = left;
+        }
+        Some(&n.key)
+    }
+
     /// Entries in ascending key order.
     #[must_use]
     pub fn entries(&self) -> Vec<(Value, Value)> {
@@ -277,6 +287,8 @@ mod tests {
             })
             .collect();
         assert!(keys.windows(2).all(|w| w[0] < w[1]));
+        assert!(matches!(m.first_key(), Some(Value::Int(i)) if *i == keys[0]));
+        assert!(PMap::new().first_key().is_none());
         let k = (5 * 7919) % 2003;
         assert!(matches!(m.get(&int(k)), Some(Value::Int(5))));
         let m2 = m.remove(&int(k));

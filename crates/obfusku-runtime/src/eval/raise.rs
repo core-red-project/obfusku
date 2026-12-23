@@ -20,10 +20,7 @@ pub type EvalResult = Result<Value, Raised>;
 
 /// An `Exception` value with the given constructor and fields.
 fn exception(tag: &str, args: Vec<Value>) -> Value {
-    Value::Adt {
-        tag: Rc::from(tag),
-        args: Rc::from(args),
-    }
+    Value::adt(Rc::from(tag), args)
 }
 
 /// The exception for a failure of the runtime itself, raised as an ordinary
@@ -69,7 +66,7 @@ mod tests {
 
     fn tag(v: &Value) -> &str {
         match v {
-            Value::Adt { tag, .. } => tag,
+            Value::Adt(a) => &a.tag,
             other => panic!("expected an exception, got {other:?}"),
         }
     }
@@ -78,9 +75,7 @@ mod tests {
     fn runtime_errors_are_invalid_operation_with_a_message() {
         let v = err_value(Span::default(), "boom");
         assert_eq!(tag(&v), "InvalidOperation");
-        assert!(
-            matches!(&v, Value::Adt { args, .. } if matches!(&args[0], Value::Str(s) if s == "boom"))
-        );
+        assert!(matches!(&v, Value::Adt(a) if matches!(&a.args[0], Value::Str(s) if s == "boom")));
     }
 
     #[test]
@@ -90,7 +85,7 @@ mod tests {
             integer_overflow(Span::default()),
             non_exhaustive_match(),
         ] {
-            assert!(matches!(&v, Value::Adt { args, .. } if args.is_empty()));
+            assert!(matches!(&v, Value::Adt(a) if a.args.is_empty()));
         }
         assert_eq!(tag(&division_by_zero(Span::default())), "DivisionByZero");
         assert_eq!(tag(&integer_overflow(Span::default())), "IntegerOverflow");

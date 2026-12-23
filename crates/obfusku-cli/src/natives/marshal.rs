@@ -19,10 +19,7 @@ use std::rc::Rc;
 /// An ADT value with constructor `tag`.
 #[must_use]
 pub fn adt(tag: &str, args: Vec<Value>) -> Value {
-    Value::Adt {
-        tag: Rc::from(tag),
-        args: Rc::from(args),
-    }
+    Value::adt(Rc::from(tag), args)
 }
 
 /// A `Str` value.
@@ -57,10 +54,10 @@ pub fn vec_from_list(op: &str, v: &Value) -> Result<Vec<Value>, Raised> {
     let mut cur = v.clone();
     loop {
         let next = match &cur {
-            Value::Adt { tag, args } if &**tag == "⊘" && args.is_empty() => return Ok(out),
-            Value::Adt { tag, args } if &**tag == "⁝" && args.len() == 2 => {
-                out.push(args[0].clone());
-                args[1].clone()
+            Value::Adt(a) if &*a.tag == "⊘" && a.args.is_empty() => return Ok(out),
+            Value::Adt(a) if &*a.tag == "⁝" && a.args.len() == 2 => {
+                out.push(a.args[0].clone());
+                a.args[1].clone()
             }
             other => return Err(invalid(format!("'{op}' expects a List, found {other:?}"))),
         };
@@ -117,6 +114,14 @@ pub fn count_arg(op: &str, what: &str, n: i64) -> Result<usize, Raised> {
 
 /// `v` as `Str`, or `InvalidOperation` naming `op`.
 pub fn str_arg<'a>(op: &str, v: &'a Value) -> Result<&'a str, Raised> {
+    match v {
+        Value::Str(t) => Ok(t),
+        other => Err(invalid(format!("'{op}' expects a Str, found {other:?}"))),
+    }
+}
+
+/// `v` as a `Str` that keeps its character index, for positional natives.
+pub fn text_arg<'a>(op: &str, v: &'a Value) -> Result<&'a Text, Raised> {
     match v {
         Value::Str(t) => Ok(t),
         other => Err(invalid(format!("'{op}' expects a Str, found {other:?}"))),
@@ -212,7 +217,7 @@ mod tests {
 
     fn tag_of(r: &Raised) -> String {
         match &r.0 {
-            Value::Adt { tag, .. } => tag.to_string(),
+            Value::Adt(a) => a.tag.to_string(),
             other => panic!("expected an exception ADT, got {other:?}"),
         }
     }
@@ -244,10 +249,8 @@ mod tests {
 
     #[test]
     fn optional_uses_the_ambient_constructors() {
-        assert!(
-            matches!(&optional(None), Value::Adt { tag, args } if &**tag == "⦰" && args.is_empty())
-        );
-        assert!(matches!(&optional(Some(Value::Unit)), Value::Adt { tag, .. } if &**tag == "⧫"));
+        assert!(matches!(&optional(None), Value::Adt(a) if &*a.tag == "⦰" && a.args.is_empty()));
+        assert!(matches!(&optional(Some(Value::Unit)), Value::Adt(a) if &*a.tag == "⧫"));
     }
 
     #[test]

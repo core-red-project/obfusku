@@ -1,19 +1,19 @@
 //! Records and arrays: field read, field update, indexing.
 
 use super::raise::{EvalResult, Raised, err_value};
-use crate::value::Value;
-use crate::variants;
+use crate::value::{Adt, Value};
+use crate::variants::FieldCache;
 use obfusku_diagnostics::Span;
 use std::rc::Rc;
 
 /// `base.name`: the field of a record value.
-pub(super) fn eval_field(base: &Value, name: &str, span: Span) -> EvalResult {
+pub(super) fn eval_field(base: &Value, name: &str, cache: &FieldCache, span: Span) -> EvalResult {
     match base {
-        Value::Adt { tag, args } => match variants::field_index(tag, name) {
-            Some(i) if i < args.len() => Ok(args[i].clone()),
+        Value::Adt(adt) => match cache.index(&adt.tag, name) {
+            Some(i) if i < adt.args.len() => Ok(adt.args[i].clone()),
             _ => Err(Raised(err_value(
                 span,
-                format!("'{tag}' has no field '{name}'"),
+                format!("'{}' has no field '{name}'", adt.tag),
             ))),
         },
         other => Err(Raised(err_value(
@@ -25,16 +25,21 @@ pub(super) fn eval_field(base: &Value, name: &str, span: Span) -> EvalResult {
 
 /// `base.{ name: value, … }`: a copy of a record with some fields replaced.
 /// Fields apply left to right, so a name written twice keeps the last.
-pub(super) fn eval_update(base: &Value, fields: Vec<(&String, Value)>, span: Span) -> EvalResult {
-    let Value::Adt { tag, args } = base else {
+pub(super) fn eval_update(
+    base: &Value,
+    fields: Vec<(&String, &FieldCache, Value)>,
+    span: Span,
+) -> EvalResult {
+    let Value::Adt(adt) = base else {
         return Err(Raised(err_value(
             span,
             format!("attempted to update a non-record value: {base:?}"),
         )));
     };
+    let Adt { tag, args } = &**adt;
     let mut new_args = args.to_vec();
-    for (name, value) in fields {
-        match variants::field_index(tag, name) {
+    for (name, cache, value) in fields {
+        match cache.index(tag, name) {
             Some(i) if i < new_args.len() => new_args[i] = value,
             _ => {
                 return Err(Raised(err_value(
@@ -44,10 +49,7 @@ pub(super) fn eval_update(base: &Value, fields: Vec<(&String, Value)>, span: Spa
             }
         }
     }
-    Ok(Value::Adt {
-        tag: Rc::clone(tag),
-        args: Rc::from(new_args),
-    })
+    Ok(Value::adt(Rc::clone(tag), new_args))
 }
 
 /// `array[index]`.
@@ -84,6 +86,7 @@ pub(super) fn eval_index(array: &Value, index: &Value, span: Span) -> EvalResult
 mod tests {
     use super::*;
     use crate::persistent::PVec;
+    use crate::variants;
     use obfusku_core::ast::{TypeDecl, VariantDecl};
 
     fn point(x: i64, y: i64) -> Value {
@@ -98,10 +101,7 @@ mod tests {
             }],
             span: Span::default(),
         }]);
-        Value::Adt {
-            tag: Rc::from("AccPoint"),
-            args: Rc::from(vec![Value::Int(x), Value::Int(y)]),
-        }
+        Value::adt(Rc::from("AccPoint"), vec![Value::Int(x), Value::Int(y)])
     }
 
     fn int_of(v: &Value) -> i64 {
@@ -113,7 +113,7 @@ mod tests {
 
     fn message(r: &EvalResult) -> String {
         match r {
-            Err(Raised(Value::Adt { args, .. })) => match &args[0] {
+            Err(Raised(Value::Adt(a))) => match &a.args[0] {
                 Value::Str(s) => s.to_string(),
                 other => panic!("expected a message, got {other:?}"),
             },
@@ -127,30 +127,54 @@ mod tests {
 
     #[test]
     fn a_field_is_read_by_name() {
-        let got = eval_field(&point(1, 2), "y", Span::default()).unwrap();
+        let got = eval_field(&point(1, 2), "y", &FieldCache::default(), Span::default()).unwrap();
         assert_eq!(int_of(&got), 2);
     }
 
     #[test]
     fn a_missing_field_or_non_record_is_an_error() {
-        assert!(message(&eval_field(&point(1, 2), "z", Span::default())).contains("no field 'z'"));
-        assert!(message(&eval_field(&Value::Int(1), "x", Span::default())).contains("non-record"));
+        assert!(
+            message(&eval_field(
+                &point(1, 2),
+                "z",
+                &FieldCache::default(),
+                Span::default()
+            ))
+            .contains("no field 'z'")
+        );
+        assert!(
+            message(&eval_field(
+                &Value::Int(1),
+                "x",
+                &FieldCache::default(),
+                Span::default()
+            ))
+            .contains("non-record")
+        );
     }
 
     #[test]
     fn update_replaces_fields_and_leaves_the_original() {
         let base = point(1, 2);
         let name = "x".to_string();
-        let updated = eval_update(&base, vec![(&name, Value::Int(9))], Span::default()).unwrap();
+        let updated = eval_update(
+            &base,
+            vec![(&name, &FieldCache::default(), Value::Int(9))],
+            Span::default(),
+        )
+        .unwrap();
         assert_eq!(
-            int_of(&eval_field(&updated, "x", Span::default()).unwrap()),
+            int_of(&eval_field(&updated, "x", &FieldCache::default(), Span::default()).unwrap()),
             9
         );
         assert_eq!(
-            int_of(&eval_field(&updated, "y", Span::default()).unwrap()),
+            int_of(&eval_field(&updated, "y", &FieldCache::default(), Span::default()).unwrap()),
             2
         );
-        assert_eq!(int_of(&eval_field(&base, "x", Span::default()).unwrap()), 1);
+        assert_eq!(
+            int_of(&eval_field(&base, "x", &FieldCache::default(), Span::default()).unwrap()),
+            1
+        );
     }
 
     #[test]
@@ -158,12 +182,15 @@ mod tests {
         let name = "x".to_string();
         let updated = eval_update(
             &point(1, 2),
-            vec![(&name, Value::Int(5)), (&name, Value::Int(6))],
+            vec![
+                (&name, &FieldCache::default(), Value::Int(5)),
+                (&name, &FieldCache::default(), Value::Int(6)),
+            ],
             Span::default(),
         )
         .unwrap();
         assert_eq!(
-            int_of(&eval_field(&updated, "x", Span::default()).unwrap()),
+            int_of(&eval_field(&updated, "x", &FieldCache::default(), Span::default()).unwrap()),
             6
         );
     }
@@ -174,7 +201,7 @@ mod tests {
         assert!(
             message(&eval_update(
                 &point(1, 2),
-                vec![(&z, Value::Unit)],
+                vec![(&z, &FieldCache::default(), Value::Unit)],
                 Span::default()
             ))
             .contains("no field 'z'")

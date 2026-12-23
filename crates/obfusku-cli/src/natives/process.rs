@@ -127,6 +127,7 @@ pub fn load(args: &[String]) -> Natives {
 mod tests {
     use super::*;
     use crate::natives::marshal::vec_from_list;
+    use obfusku_runtime::eval::apply_value;
 
     fn call(
         natives: &Natives,
@@ -134,7 +135,7 @@ mod tests {
         arg: Value,
     ) -> Result<Value, obfusku_runtime::eval::Raised> {
         match &natives.1[name] {
-            Value::Native(n) => (n.func)(arg),
+            Value::Native(_) => apply_value(&natives.1[name], arg),
             other => panic!("expected {name} to be a native, got {other:?}"),
         }
     }
@@ -163,14 +164,14 @@ mod tests {
     fn an_unset_environment_variable_is_none() {
         let n = load(&[]);
         let v = call(&n, "⌁↓⎈", str_value("OBFUSKU_SURELY_UNSET_VARIABLE")).unwrap();
-        assert!(matches!(&v, Value::Adt { tag, .. } if &**tag == "⦰"));
+        assert!(matches!(&v, Value::Adt(a) if &*a.tag == "⦰"));
     }
 
     #[test]
     fn a_set_environment_variable_is_some() {
         let n = load(&[]);
         let v = call(&n, "⌁↓⎈", str_value("PATH")).unwrap();
-        assert!(matches!(&v, Value::Adt { tag, .. } if &**tag == "⧫"));
+        assert!(matches!(&v, Value::Adt(a) if &*a.tag == "⧫"));
     }
 
     #[test]

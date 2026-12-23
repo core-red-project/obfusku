@@ -67,19 +67,10 @@ fn constructor_equality_is_structural_not_identity() {
     // no public equality operator surfaced to Core yet; instead prove it
     // via structural_eq directly.
     use obfusku_runtime::Value as V;
-    let a = V::Adt {
-        tag: std::rc::Rc::from("Some"),
-        args: std::rc::Rc::from(vec![V::Int(5)]),
-    };
-    let b = V::Adt {
-        tag: std::rc::Rc::from("Some"),
-        args: std::rc::Rc::from(vec![V::Int(5)]),
-    };
+    let a = V::adt("Some", vec![V::Int(5)]);
+    let b = V::adt("Some", vec![V::Int(5)]);
     assert!(a.structural_eq(&b));
-    let c = V::Adt {
-        tag: std::rc::Rc::from("Some"),
-        args: std::rc::Rc::from(vec![V::Int(6)]),
-    };
+    let c = V::adt("Some", vec![V::Int(6)]);
     assert!(!a.structural_eq(&c));
 }
 

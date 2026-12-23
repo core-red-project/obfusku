@@ -67,3 +67,7 @@ mod tests {
         let _ = obfusku_fmt::format(&parsed);
     }
 }
+
+// The evaluator allocates on almost every step; the system allocator costs ~1.5×.
+#[global_allocator]
+static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;

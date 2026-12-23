@@ -29,11 +29,28 @@ enum Node {
 /// Every update returns a new vector sharing structure with the old one; the
 /// old one is unaffected. `len` is O(1).
 #[derive(Debug, Clone)]
-pub struct PVec {
+pub struct PVec(Rc<Repr>);
+
+/// The vector's parts, behind one pointer to keep `Value` small.
+#[derive(Debug, Clone)]
+pub struct Repr {
     len: usize,
     shift: usize,
     root: Rc<Node>,
     tail: Rc<Vec<Value>>,
+}
+
+impl std::ops::Deref for PVec {
+    type Target = Repr;
+    fn deref(&self) -> &Repr {
+        &self.0
+    }
+}
+
+impl From<Repr> for PVec {
+    fn from(repr: Repr) -> PVec {
+        PVec(Rc::new(repr))
+    }
 }
 
 impl Default for PVec {
@@ -56,12 +73,12 @@ impl PVec {
     /// The empty vector.
     #[must_use]
     pub fn new() -> PVec {
-        PVec {
+        PVec::from(Repr {
             len: 0,
             shift: BITS,
             root: Rc::new(Node::Branch(Vec::new())),
             tail: Rc::new(Vec::new()),
-        }
+        })
     }
 
     /// Number of elements.
@@ -91,22 +108,39 @@ impl PVec {
         if i >= self.len {
             return None;
         }
+        self.chunk(i).get(i & MASK)
+    }
+
+    /// The run of up to `WIDTH` elements holding index `i`, which must be in
+    /// bounds.
+    fn chunk(&self, i: usize) -> &[Value] {
         if i >= self.tail_offset() {
-            return self.tail.get(i & MASK);
+            return &self.tail;
         }
         let mut node = &self.root;
         let mut level = self.shift;
         while level > 0 {
             match &**node {
-                Node::Branch(children) => node = children.get((i >> level) & MASK)?,
-                Node::Leaf(_) => return None,
+                Node::Branch(children) => match children.get((i >> level) & MASK) {
+                    Some(child) => node = child,
+                    None => return &[],
+                },
+                Node::Leaf(_) => return &[],
             }
             level -= BITS;
         }
         match &**node {
-            Node::Leaf(items) => items.get(i & MASK),
-            Node::Branch(_) => None,
+            Node::Leaf(items) => items,
+            Node::Branch(_) => &[],
         }
+    }
+
+    /// The elements in order, borrowed: walking copies nothing, and a caller
+    /// that stops early pays only for what it read.
+    pub fn iter(&self) -> impl Iterator<Item = &Value> {
+        (0..self.len)
+            .step_by(WIDTH)
+            .flat_map(|start| self.chunk(start))
     }
 
     /// Appends `v`.
@@ -117,8 +151,9 @@ impl PVec {
     #[must_use]
     pub fn push(mut self, v: Value) -> PVec {
         if self.tail.len() < WIDTH {
-            Rc::make_mut(&mut self.tail).push(v);
-            self.len += 1;
+            let repr = Rc::make_mut(&mut self.0);
+            Rc::make_mut(&mut repr.tail).push(v);
+            repr.len += 1;
             return self;
         }
         let leaf = Rc::new(Node::Leaf((*self.tail).clone()));
@@ -134,12 +169,12 @@ impl PVec {
                 self.shift,
             )
         };
-        PVec {
+        PVec::from(Repr {
             len: self.len + 1,
             shift,
             root,
             tail: Rc::new(vec![v]),
-        }
+        })
     }
 
     /// Promotes the full tail `leaf` into the trie below `parent`.
@@ -174,19 +209,19 @@ impl PVec {
         if i >= self.tail_offset() {
             let mut tail = (*self.tail).clone();
             tail[i & MASK] = v;
-            return Some(PVec {
+            return Some(PVec::from(Repr {
                 len: self.len,
                 shift: self.shift,
                 root: Rc::clone(&self.root),
                 tail: Rc::new(tail),
-            });
+            }));
         }
-        Some(PVec {
+        Some(PVec::from(Repr {
             len: self.len,
             shift: self.shift,
             root: do_set(self.shift, &self.root, i, v),
             tail: Rc::clone(&self.tail),
-        })
+        }))
     }
 
     /// The elements in order, cloned (cheap: values are `Rc`-shared).
@@ -205,12 +240,12 @@ impl PVec {
     pub fn from_vec(mut items: Vec<Value>) -> PVec {
         let len = items.len();
         if len <= WIDTH {
-            return PVec {
+            return PVec::from(Repr {
                 len,
                 shift: BITS,
                 root: Rc::new(Node::Branch(Vec::new())),
                 tail: Rc::new(items),
-            };
+            });
         }
         let tail_offset = ((len - 1) >> BITS) << BITS;
         let tail = items.split_off(tail_offset);
@@ -226,27 +261,90 @@ impl PVec {
                 .collect();
             shift += BITS;
         }
-        PVec {
+        PVec::from(Repr {
             len,
             shift,
             root: Rc::new(Node::Branch(nodes)),
             tail: Rc::new(tail),
-        }
+        })
     }
 
     /// `self` followed by `other`: O(m log n) in the length of `other`.
     #[must_use]
     pub fn concat(&self, other: &PVec) -> PVec {
-        other.to_vec().into_iter().fold(self.clone(), PVec::push)
+        other.iter().cloned().fold(self.clone(), PVec::push)
     }
 
-    /// Elements `start..start+len`, clamped to the vector: O(len · log n).
+    /// The first `len` elements, sharing the trie: O(log n). A stack popped
+    /// with `⌷` must not cost O(n) per pop.
+    fn prefix(&self, len: usize) -> PVec {
+        if len >= self.len {
+            return self.clone();
+        }
+        if len == 0 {
+            return PVec::new();
+        }
+        let offset = ((len - 1) >> BITS) << BITS;
+        if offset >= self.tail_offset() {
+            return PVec::from(Repr {
+                len,
+                shift: self.shift,
+                root: Rc::clone(&self.root),
+                tail: Rc::new(self.tail[..len - offset].to_vec()),
+            });
+        }
+        let mut leaf = &self.root;
+        let mut level = self.shift;
+        while let Node::Branch(children) = &**leaf {
+            leaf = &children[(offset >> level) & MASK];
+            level = level.saturating_sub(BITS);
+        }
+        let Node::Leaf(items) = &**leaf else {
+            unreachable!("the walk stops at a leaf");
+        };
+        let tail = Rc::new(items[..len - offset].to_vec());
+        let (mut root, mut shift) = if offset == 0 {
+            (Rc::new(Node::Branch(Vec::new())), BITS)
+        } else {
+            (trim(self.shift, &self.root, offset - 1), self.shift)
+        };
+        while shift > BITS {
+            match &*root {
+                Node::Branch(children) if children.len() == 1 => root = Rc::clone(&children[0]),
+                _ => break,
+            }
+            shift -= BITS;
+        }
+        PVec::from(Repr {
+            len,
+            shift,
+            root,
+            tail,
+        })
+    }
+
+    /// Elements `start..start+len`, clamped to the vector: O(len · log n), or
+    /// O(log n) for a prefix.
     #[must_use]
     pub fn slice(&self, start: usize, len: usize) -> PVec {
         let end = start.saturating_add(len).min(self.len);
         let start = start.min(end);
+        if start == 0 {
+            return self.prefix(end);
+        }
         PVec::from_vec((start..end).filter_map(|i| self.get(i).cloned()).collect())
     }
+}
+
+/// The subtree below `node` cut after position `last`, which it contains.
+fn trim(level: usize, node: &Rc<Node>, last: usize) -> Rc<Node> {
+    let Node::Branch(children) = &**node else {
+        return Rc::clone(node);
+    };
+    let sub = (last >> level) & MASK;
+    let mut out = children[..=sub].to_vec();
+    out[sub] = trim(level - BITS, &children[sub], last);
+    Rc::new(Node::Branch(out))
 }
 
 /// Path-copying update of element `i` below `node`.
@@ -317,6 +415,22 @@ mod tests {
     }
 
     #[test]
+    fn a_prefix_reads_and_grows_like_a_fresh_vector() {
+        let sizes = [0usize, 1, 32, 33, 64, 65, 1056, 1057, 32800, 32801, 40_000];
+        let full = PVec::from_vec((0..40_000).map(Value::Int).collect());
+        for n in sizes {
+            let mut cut = full.slice(0, n);
+            for i in n..n + 70 {
+                cut = cut.push(Value::Int(i as i64));
+            }
+            let got: Vec<i64> = cut.to_vec().iter().map(int).collect();
+            assert_eq!(got, (0..n as i64 + 70).collect::<Vec<_>>(), "n={n}");
+            assert_eq!(int(cut.get(n / 2).unwrap()), n as i64 / 2, "n={n}");
+        }
+        assert_eq!(full.len(), 40_000);
+    }
+
+    #[test]
     fn bulk_build_matches_incremental_push_at_every_boundary() {
         for n in [
             0usize, 1, 31, 32, 33, 64, 65, 1023, 1024, 1025, 1056, 1057, 32768, 32800, 40_000,
@@ -356,6 +470,8 @@ mod tests {
         let b = PVec::from_vec((100..110).map(Value::Int).collect());
         let both = a.concat(&b);
         let got: Vec<i64> = both.to_vec().iter().map(int).collect();
+        let walked: Vec<i64> = both.iter().map(int).collect();
+        assert_eq!(walked, got);
         let want: Vec<i64> = (0..40).chain(100..110).collect();
         assert_eq!(got, want);
         assert_eq!((a.len(), b.len()), (40, 10));

@@ -129,7 +129,7 @@ mod tests {
         let s = Scratch::new();
         let main = s.write("main.obk", "args ≔ ⌁↓⌥(∅)\n❧\n");
         let (result, _) = run_file_with_args(&main, &["x".to_string()]).unwrap();
-        assert!(matches!(&result.0, Value::Adt { tag, .. } if &**tag == "⁝"));
+        assert!(matches!(&result.0, Value::Adt(a) if &*a.tag == "⁝"));
     }
 
     #[test]

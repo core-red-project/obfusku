@@ -23,7 +23,18 @@ struct Node {
     len: usize,
     flat: OnceCell<Rc<str>>,
     children: Option<(Text, Text)>,
+    chars: OnceCell<CharIndex>,
 }
+
+/// Lets a character position be found without walking from the start.
+struct CharIndex {
+    count: usize,
+    /// Byte offset of every `STRIDE`th character; empty for ASCII, where
+    /// positions and offsets coincide.
+    offsets: Box<[usize]>,
+}
+
+const STRIDE: usize = 64;
 
 impl Text {
     /// The concatenation of `a` and `b`, in O(1). An empty operand is
@@ -40,6 +51,7 @@ impl Text {
             len: a.0.len + b.0.len,
             flat: OnceCell::new(),
             children: Some((a.clone(), b.clone())),
+            chars: OnceCell::new(),
         }))
     }
 
@@ -47,6 +59,49 @@ impl Text {
     #[must_use]
     pub fn byte_len(&self) -> usize {
         self.0.len
+    }
+
+    /// Number of characters; computed once per text.
+    #[must_use]
+    pub fn char_len(&self) -> usize {
+        self.char_index().count
+    }
+
+    /// Up to `len` characters starting at character `start`, clamped to the
+    /// text; constant time once the text has been indexed.
+    #[must_use]
+    pub fn substr(&self, start: usize, len: usize) -> &str {
+        &self[self.byte_of(start)..self.byte_of(start.saturating_add(len))]
+    }
+
+    fn byte_of(&self, at: usize) -> usize {
+        let index = self.char_index();
+        if at >= index.count {
+            return self.byte_len();
+        }
+        if index.offsets.is_empty() {
+            return at;
+        }
+        let from = index.offsets[at / STRIDE];
+        self[from..]
+            .char_indices()
+            .nth(at % STRIDE)
+            .map_or(self.byte_len(), |(i, _)| from + i)
+    }
+
+    fn char_index(&self) -> &CharIndex {
+        self.0.chars.get_or_init(|| {
+            let count = self.chars().count();
+            let offsets = if count == self.byte_len() {
+                Box::default()
+            } else {
+                self.char_indices()
+                    .step_by(STRIDE)
+                    .map(|(i, _)| i)
+                    .collect()
+            };
+            CharIndex { count, offsets }
+        })
     }
 
     /// Builds the flat text from the leaves.
@@ -84,6 +139,7 @@ impl From<&str> for Text {
             len: s.len(),
             flat,
             children: None,
+            chars: OnceCell::new(),
         }))
     }
 }
@@ -200,5 +256,18 @@ mod tests {
         let a = Text::from("a");
         assert_eq!(Text::concat(&a, &Text::from("")), a);
         assert_eq!(Text::concat(&Text::from(""), &a), a);
+    }
+
+    #[test]
+    fn character_positions_work_past_a_stride_and_beyond_ascii() {
+        for unit in ["abc", "a⊕é"] {
+            let text = Text::from(unit.repeat(100));
+            assert_eq!(text.char_len(), 300);
+            for start in [0, 1, 63, 64, 65, 299, 300, 999] {
+                let want: String = text.chars().skip(start).take(5).collect();
+                assert_eq!(text.substr(start, 5), want, "{unit} at {start}");
+            }
+            assert_eq!(text.substr(2, usize::MAX).chars().count(), 298);
+        }
     }
 }

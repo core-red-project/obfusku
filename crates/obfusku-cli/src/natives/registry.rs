@@ -5,14 +5,12 @@
 //! [`Registry::add`], which takes both at once and keeps a native's name,
 //! scheme and arity in one place instead of three parallel tables.
 
-use obfusku_runtime::eval::Raised;
-use obfusku_runtime::{NativeFn, Value};
+use obfusku_runtime::{NativeFn, NativeImpl, Value};
 use obfusku_typecheck::{Constraint, Prelude, Scheme, Type, TypeVarId};
 use std::collections::HashMap;
-use std::rc::Rc;
 
 /// Body of a native, called once all `arity` curried arguments have arrived.
-pub type Impl = Rc<dyn Fn(&[Value]) -> Result<Value, Raised>>;
+pub type Impl = NativeImpl;
 
 /// A native of `arity` curried arguments, applied once all have arrived.
 ///
@@ -20,26 +18,12 @@ pub type Impl = Rc<dyn Fn(&[Value]) -> Result<Value, Raised>>;
 /// §7): a two-argument native is a function returning a function. Partial
 /// applications are ordinary values and can be passed around and reused, so
 /// each step clones the arguments gathered so far instead of consuming them.
-pub fn curried(name: &'static str, arity: usize, f: Impl) -> Value {
-    fn step(name: &'static str, arity: usize, got: Vec<Value>, f: Impl) -> Value {
-        Value::Native(Rc::new(NativeFn {
-            name: name.to_string(),
-            func: Box::new(move |arg| {
-                let mut args = got.clone();
-                args.push(arg);
-                if args.len() == arity {
-                    f(&args)
-                } else {
-                    Ok(step(name, arity, args, f.clone()))
-                }
-            }),
-        }))
-    }
+pub fn curried(name: &'static str, arity: u32, f: Impl) -> Value {
     if arity == 0 {
         // A nullary native is just its value; callers pass it through `f`.
         return f(&[]).unwrap_or(Value::Unit);
     }
-    step(name, arity, Vec::new(), f)
+    NativeFn::value(name, arity, f)
 }
 
 /// Collects a family of natives: each gets a type scheme (`∀vars.
@@ -58,7 +42,7 @@ impl Registry {
         vars: &[u32],
         constraints: &[(u32, Constraint)],
         ty: Type,
-        arity: usize,
+        arity: u32,
         f: Impl,
     ) {
         self.types.insert(
@@ -77,7 +61,7 @@ impl Registry {
     }
 
     /// Registers a native whose type has no variables, the common case.
-    pub fn add_mono(&mut self, name: &'static str, ty: Type, arity: usize, f: Impl) {
+    pub fn add_mono(&mut self, name: &'static str, ty: Type, arity: u32, f: Impl) {
         self.add(name, &[], &[], ty, arity, f);
     }
 
@@ -92,10 +76,13 @@ impl Registry {
 mod tests {
     use super::*;
     use crate::natives::marshal::{func, int_arg};
+    use obfusku_runtime::eval::Raised;
+    use obfusku_runtime::eval::apply_value;
+    use std::rc::Rc;
 
     fn call(v: &Value, arg: Value) -> Result<Value, Raised> {
         match v {
-            Value::Native(n) => (n.func)(arg),
+            Value::Native(_) => apply_value(v, arg),
             other => panic!("expected a native, got {other:?}"),
         }
     }

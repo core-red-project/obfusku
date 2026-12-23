@@ -1,10 +1,12 @@
 //! Core AST to [`Node`]: name resolution.
 
-use super::node::{Arm, Node, Pat};
+use super::node::{Arm, Member, Node, Pat, Source};
 use super::{Globals, intern};
 use crate::persistent::Text;
-use crate::value::Value;
-use obfusku_core::ast::{Expr, Literal, Pattern};
+use crate::value::{NativeFn, Value};
+use crate::variants::FieldCache;
+use obfusku_core::ast::{Binding, Expr, Literal, MatchArm, Pattern};
+use obfusku_diagnostics::Span;
 use std::rc::Rc;
 
 /// The runtime value of a literal.
@@ -19,14 +21,31 @@ pub fn literal_value(lit: &Literal) -> Value {
     }
 }
 
+/// What one function has bound and captured while its body is compiled.
+#[derive(Default)]
+struct Function {
+    /// Binders in scope; a name's position is its slot at run time.
+    binders: Vec<String>,
+    /// The names of the recursive group this function belongs to.
+    siblings: Rc<[String]>,
+    captures: Vec<Capture>,
+    /// The most binders in scope at once.
+    slots: usize,
+}
+
+struct Capture {
+    name: String,
+    /// Where the enclosing function has it.
+    from: Source,
+}
+
 /// Compiles Core expressions, resolving each name against the enclosing
 /// binders first and the top-level [`Globals`] second.
 pub struct Compiler<'a> {
     /// Top-level names; extended by the caller as bindings are evaluated.
     pub globals: &'a mut Globals,
-    /// Enclosing binders, innermost last; one entry per runtime frame, so a
-    /// name's position here is exactly its `(depth, slot)` at run time.
-    scopes: Vec<Vec<String>>,
+    /// The functions being compiled, outermost (the top level) first.
+    functions: Vec<Function>,
 }
 
 impl<'a> Compiler<'a> {
@@ -34,59 +53,150 @@ impl<'a> Compiler<'a> {
     pub fn new(globals: &'a mut Globals) -> Self {
         Compiler {
             globals,
-            scopes: Vec::new(),
+            functions: vec![Function::default()],
         }
     }
 
-    /// `(depth, slot)` of the innermost binder called `name`. Within one
-    /// frame the *last* match wins, so a pattern that repeats a name binds
-    /// its later occurrence.
-    fn resolve(&self, name: &str) -> Option<(u32, u32)> {
-        for (depth, frame) in self.scopes.iter().rev().enumerate() {
-            if let Some(slot) = frame.iter().rposition(|n| n == name) {
-                return Some((depth as u32, slot as u32));
-            }
+    /// Where function `level` finds `name`, capturing it through every
+    /// function in between. The innermost binder wins, so a pattern that
+    /// repeats a name binds its later occurrence.
+    fn resolve(&mut self, level: usize, name: &str) -> Option<Source> {
+        let function = &self.functions[level];
+        if let Some(slot) = function.binders.iter().rposition(|b| b == name) {
+            return Some(Source::Local(slot as u32));
         }
-        None
+        if let Some(i) = function.siblings.iter().position(|s| s == name) {
+            return Some(Source::Sibling(i as u32));
+        }
+        if let Some(i) = function.captures.iter().position(|c| c.name == name) {
+            return Some(Source::Captured(i as u32));
+        }
+        let from = self.resolve(level.checked_sub(1)?, name)?;
+        let captures = &mut self.functions[level].captures;
+        captures.push(Capture {
+            name: name.to_string(),
+            from,
+        });
+        Some(Source::Captured(captures.len() as u32 - 1))
     }
 
-    /// Compiles inside a new frame binding `names`.
-    fn scoped<T>(&mut self, names: Vec<String>, f: impl FnOnce(&mut Self) -> T) -> T {
-        self.scopes.push(names);
-        let out = f(self);
-        self.scopes.pop();
+    fn current(&mut self) -> &mut Function {
+        let last = self.functions.len() - 1;
+        &mut self.functions[last]
+    }
+
+    /// Compiles with `names` bound to the next free slots, and passes `f` the
+    /// first of those slots.
+    fn scoped<T>(&mut self, names: Vec<String>, f: impl FnOnce(&mut Self, u32) -> T) -> T {
+        let function = self.current();
+        let base = function.binders.len();
+        function.binders.extend(names);
+        function.slots = function.slots.max(function.binders.len());
+        let out = f(self, base as u32);
+        self.current().binders.truncate(base);
         out
+    }
+
+    /// Compiles `body` as a function starting out as `function`, returning it
+    /// with what it turned out to need.
+    fn function(&mut self, function: Function, body: &Expr) -> (Node, Function) {
+        let params = function.binders.len();
+        self.functions.push(function);
+        self.current().slots = params;
+        let body = self.expr(body, None);
+        (body, self.functions.pop().unwrap_or_default())
+    }
+
+    /// The members of a local recursive group and what they capture together.
+    fn group(&mut self, bindings: &[Binding]) -> (Rc<[Member]>, Box<[Source]>) {
+        let siblings: Rc<[String]> = bindings.iter().map(|b| b.name.clone()).collect();
+        let mut captures = Vec::new();
+        let members = bindings
+            .iter()
+            .map(|b| {
+                let (params, body) = lambda_chain(&b.value);
+                let start = Function {
+                    binders: params,
+                    siblings: Rc::clone(&siblings),
+                    captures: std::mem::take(&mut captures),
+                    slots: 0,
+                };
+                let arity = start.binders.len() as u32;
+                let (body, done) = self.function(start, body);
+                captures = done.captures;
+                // The grammar only declares functions in a local group.
+                let body = if arity == 0 {
+                    Node::Unbound(Rc::from(b.name.as_str()), b.span)
+                } else {
+                    body
+                };
+                Member {
+                    arity: arity.max(1),
+                    slots: done.slots as u32,
+                    body: Rc::new(body),
+                    name: Rc::from(b.name.as_str()),
+                }
+            })
+            .collect();
+        (members, captures.into_iter().map(|c| c.from).collect())
     }
 
     /// Compiles `e`. `hint` names a `Lambda` bound directly to a name, so
     /// call traces can say which function was running.
     pub fn expr(&mut self, e: &Expr, hint: Option<&str>) -> Node {
         match e {
-            Expr::Var(name, span) => match self.resolve(name) {
-                Some((depth, slot)) => Node::Local { depth, slot },
+            Expr::Var(name, span) => match self.resolve(self.functions.len() - 1, name) {
+                Some(Source::Local(slot)) => Node::Local(slot),
+                Some(Source::Captured(i)) => Node::Captured(i),
+                Some(Source::Sibling(i)) => Node::Sibling(i),
                 None => match self.globals.get(name) {
                     Some(cell) => Node::Global(Rc::clone(cell), *span),
                     None => Node::Unbound(Rc::from(name.as_str()), *span),
                 },
             },
             Expr::Lit(lit, _) => Node::Lit(literal_value(lit)),
-            Expr::Lambda { param, body, .. } => {
-                // A curried declaration is a lambda chain: every link
-                // carries the declared name.
-                let inner = matches!(**body, Expr::Lambda { .. })
-                    .then_some(hint)
-                    .flatten();
-                let body = self.scoped(vec![param.clone()], |c| c.expr(body, inner));
+            Expr::Lambda { .. } => {
+                let (params, body) = lambda_chain(e);
+                let arity = params.len() as u32;
+                let start = Function {
+                    binders: params,
+                    ..Function::default()
+                };
+                let (body, function) = self.function(start, body);
                 Node::Lambda {
+                    arity,
+                    slots: function.slots as u32,
+                    captures: function.captures.into_iter().map(|c| c.from).collect(),
                     body: Rc::new(body),
                     name: Rc::from(hint.unwrap_or("λ")),
                 }
             }
-            Expr::Apply { func, arg, span } => Node::Apply {
-                func: Box::new(self.expr(func, None)),
-                arg: Box::new(self.expr(arg, None)),
-                span: *span,
-            },
+            Expr::Apply { .. } => {
+                let mut func = e;
+                let mut spine = Vec::new();
+                while let Expr::Apply {
+                    func: inner,
+                    arg,
+                    span,
+                } = func
+                {
+                    spine.push((arg, *span));
+                    func = inner;
+                }
+                let func = self.expr(func, None);
+                let args: Box<[(Node, Span)]> = spine
+                    .into_iter()
+                    .rev()
+                    .map(|(arg, span)| (self.expr(arg, None), span))
+                    .collect();
+                match saturated_native(&func, args.len()) {
+                    Some(func) => Node::Native { func, args },
+                    None => Node::Apply {
+                        func: Box::new(func),
+                        args,
+                    },
+                }
+            }
             Expr::MutCell { initial, .. } => Node::MutCell(Box::new(self.expr(initial, None))),
             Expr::MutRead { cell, span } => Node::MutRead(Box::new(self.expr(cell, None)), *span),
             Expr::MutRebind {
@@ -115,12 +225,14 @@ impl<'a> Compiler<'a> {
                 handler_param,
                 handler_body,
                 ..
-            } => Node::Catch {
-                body: Box::new(self.expr(body, None)),
-                handler: Rc::new(
-                    self.scoped(vec![handler_param.clone()], |c| c.expr(handler_body, None)),
-                ),
-            },
+            } => {
+                let body = Box::new(self.expr(body, None));
+                self.scoped(vec![handler_param.clone()], |c, slot| Node::Catch {
+                    body,
+                    slot,
+                    handler: Rc::new(c.expr(handler_body, None)),
+                })
+            }
             Expr::BinaryOp { op, lhs, rhs, span } => Node::Binary {
                 op: *op,
                 lhs: Box::new(self.expr(lhs, None)),
@@ -136,24 +248,20 @@ impl<'a> Compiler<'a> {
                 name, value, body, ..
             } => {
                 let value = Box::new(self.expr(value, Some(name)));
-                let body = self.scoped(vec![name.clone()], |c| c.expr(body, None));
-                Node::Let {
+                self.scoped(vec![name.clone()], |c, slot| Node::Let {
+                    slot,
                     value,
-                    body: Rc::new(body),
-                }
+                    body: Rc::new(c.expr(body, None)),
+                })
             }
             Expr::LetRec { bindings, body, .. } => {
-                let names: Vec<String> = bindings.iter().map(|b| b.name.clone()).collect();
-                self.scoped(names, |c| {
-                    let values = bindings
-                        .iter()
-                        .map(|b| c.expr(&b.value, Some(&b.name)))
-                        .collect();
-                    let body = c.expr(body, None);
-                    Node::LetRec {
-                        values,
-                        body: Rc::new(body),
-                    }
+                let (members, captures) = self.group(bindings);
+                let names = bindings.iter().map(|b| b.name.clone()).collect();
+                self.scoped(names, |c, slot| Node::LetRec {
+                    slot,
+                    members,
+                    captures,
+                    body: Rc::new(c.expr(body, None)),
                 })
             }
             Expr::ArrayLiteral { elements, .. } => {
@@ -167,13 +275,14 @@ impl<'a> Compiler<'a> {
             Expr::Field { base, name, span } => Node::Field {
                 base: Box::new(self.expr(base, None)),
                 name: name.clone(),
+                cache: FieldCache::default(),
                 span: *span,
             },
             Expr::Update { base, fields, span } => Node::Update {
                 base: Box::new(self.expr(base, None)),
                 fields: fields
                     .iter()
-                    .map(|(n, v)| (n.clone(), self.expr(v, None)))
+                    .map(|(n, v)| (n.clone(), FieldCache::default(), self.expr(v, None)))
                     .collect(),
                 span: *span,
             },
@@ -183,7 +292,7 @@ impl<'a> Compiler<'a> {
     /// One match arm: the pattern's binders become the arm's frame, in the
     /// order [`Pattern::binders`] lists them, which is the order the
     /// evaluator pushes matched values.
-    fn arm(&mut self, arm: &obfusku_core::ast::MatchArm) -> Arm {
+    fn arm(&mut self, arm: &MatchArm) -> Arm {
         let names: Vec<String> = arm
             .pattern
             .binders()
@@ -191,17 +300,45 @@ impl<'a> Compiler<'a> {
             .map(str::to_string)
             .collect();
         let vars = names.len() as u32;
-        let result = if vars == 0 {
-            self.expr(&arm.result, None)
-        } else {
-            self.scoped(names, |c| c.expr(&arm.result, None))
-        };
+        let (slot, result) = self.scoped(names, |c, slot| (slot, c.expr(&arm.result, None)));
         Arm {
+            slot,
             pattern: lower_pattern(&arm.pattern),
             vars,
             result: Rc::new(result),
         }
     }
+}
+
+/// The native `func` names, when `args` arguments are exactly what it takes.
+///
+/// A global already holding a value is never reassigned, so what it holds now
+/// is what it will hold when the call runs.
+fn saturated_native(func: &Node, args: usize) -> Option<Rc<NativeFn>> {
+    let Node::Global(cell, _) = func else {
+        return None;
+    };
+    match &*cell.value.borrow() {
+        Some(Value::Native(f)) if f.args.is_empty() && f.arity as usize == args => {
+            Some(Rc::clone(f))
+        }
+        _ => None,
+    }
+}
+
+/// The parameters of a chain of `λ`, which runs as one function, and the
+/// body under them.
+fn lambda_chain(e: &Expr) -> (Vec<String>, &Expr) {
+    let mut params = Vec::new();
+    let mut body = e;
+    while let Expr::Lambda {
+        param, body: inner, ..
+    } = body
+    {
+        params.push(param.clone());
+        body = inner;
+    }
+    (params, body)
 }
 
 fn lower_pattern(p: &Pattern) -> Pat {
@@ -219,6 +356,7 @@ fn lower_pattern(p: &Pattern) -> Pat {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ir::GlobalCell;
     use obfusku_core::ast::{BinOp, MatchArm};
     use obfusku_diagnostics::Span;
 
@@ -244,22 +382,20 @@ mod tests {
     }
 
     #[test]
-    fn a_parameter_resolves_to_depth_zero() {
+    fn a_parameter_resolves_to_its_slot() {
         let Node::Lambda { body, .. } = compile(&lambda("x", var("x"))) else {
             panic!("expected a lambda");
         };
-        assert!(matches!(*body, Node::Local { depth: 0, slot: 0 }));
+        assert!(matches!(*body, Node::Local(0)));
     }
 
     #[test]
-    fn an_outer_parameter_resolves_one_frame_up() {
-        let Node::Lambda { body, .. } = compile(&lambda("x", lambda("y", var("x")))) else {
+    fn a_lambda_chain_shares_one_frame() {
+        let Node::Lambda { arity, body, .. } = compile(&lambda("x", lambda("y", var("x")))) else {
             panic!("expected a lambda");
         };
-        let Node::Lambda { body, .. } = &*body else {
-            panic!("expected an inner lambda");
-        };
-        assert!(matches!(**body, Node::Local { depth: 1, slot: 0 }));
+        assert_eq!(arity, 2);
+        assert!(matches!(*body, Node::Local(0)));
     }
 
     #[test]
@@ -267,10 +403,7 @@ mod tests {
         let Node::Lambda { body, .. } = compile(&lambda("x", lambda("x", var("x")))) else {
             panic!("expected a lambda");
         };
-        let Node::Lambda { body, .. } = &*body else {
-            panic!("expected an inner lambda");
-        };
-        assert!(matches!(**body, Node::Local { depth: 0, slot: 0 }));
+        assert!(matches!(*body, Node::Local(1)));
     }
 
     #[test]
@@ -288,14 +421,10 @@ mod tests {
     }
 
     #[test]
-    fn a_bound_lambda_carries_its_name_through_the_whole_curried_chain() {
+    fn a_bound_lambda_keeps_its_name() {
         let e = lambda("a", lambda("b", int(0)));
         let node = Compiler::new(&mut Globals::new()).expr(&e, Some("f"));
-        let Node::Lambda { body, name } = node else {
-            panic!("expected a lambda");
-        };
-        assert_eq!(&*name, "f");
-        assert!(matches!(&*body, Node::Lambda { name, .. } if &**name == "f"));
+        assert!(matches!(node, Node::Lambda { name, .. } if &*name == "f"));
     }
 
     #[test]
@@ -336,8 +465,8 @@ mod tests {
         let Node::Binary { lhs, rhs, .. } = &*arms[0].result else {
             panic!("expected a binary node");
         };
-        assert!(matches!(**lhs, Node::Local { depth: 0, slot: 0 }));
-        assert!(matches!(**rhs, Node::Local { depth: 0, slot: 1 }));
+        assert!(matches!(**lhs, Node::Local(0)));
+        assert!(matches!(**rhs, Node::Local(1)));
     }
 
     #[test]
@@ -366,5 +495,41 @@ mod tests {
         ));
         assert!(matches!(literal_value(&Literal::Unit), Value::Unit));
         assert!(matches!(&literal_value(&Literal::Str("a".into())), Value::Str(t) if t == "a"));
+    }
+
+    #[test]
+    fn only_a_fully_applied_native_is_called_directly() {
+        let mut globals = Globals::new();
+        let value = NativeFn::value("two", 2, Rc::new(|a| Ok(a[0].clone())));
+        globals.insert("two".into(), GlobalCell::new("two", Some(value)));
+        let func = Node::Global(Rc::clone(&globals["two"]), Span::default());
+        assert!(saturated_native(&func, 2).is_some());
+        assert!(saturated_native(&func, 1).is_none());
+        assert!(saturated_native(&func, 3).is_none());
+    }
+
+    #[test]
+    fn a_free_variable_is_captured_through_every_function() {
+        // λx → [λy → [x]]: the arrays keep the two lambdas from collapsing.
+        let inner = lambda("y", var("x"));
+        let outer = lambda(
+            "x",
+            Expr::ArrayLiteral {
+                elements: vec![inner],
+                span: sp(),
+            },
+        );
+        let Node::Lambda { body, captures, .. } = compile(&outer) else {
+            panic!("expected a lambda");
+        };
+        assert!(captures.is_empty());
+        let Node::Array(items) = &*body else {
+            panic!("expected an array");
+        };
+        let Node::Lambda { body, captures, .. } = &items[0] else {
+            panic!("expected a lambda");
+        };
+        assert_eq!(**captures, [Source::Local(0)]);
+        assert!(matches!(**body, Node::Captured(0)));
     }
 }

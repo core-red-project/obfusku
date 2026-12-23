@@ -84,6 +84,7 @@ mod tests {
     use obfusku_core::types::Type as CoreType;
     use obfusku_runtime::Text;
     use obfusku_runtime::eval::Raised;
+    use obfusku_runtime::eval::apply_value;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     /// The full host set rooted at `root`, as the CLI assembles it.
@@ -119,7 +120,10 @@ mod tests {
         let Some(Value::Native(native)) = values.get("⌁↑") else {
             panic!("expected print to be a Value::Native");
         };
-        let result = (native.func)(Value::Str(Text::from("hello")));
+        let result = apply_value(
+            &Value::Native(native.clone()),
+            Value::Str(Text::from("hello")),
+        );
         assert!(matches!(result, Ok(Value::Unit)));
     }
 
@@ -129,7 +133,7 @@ mod tests {
         let Some(Value::Native(native)) = values.get("⌁↑") else {
             panic!("expected print to be a Value::Native");
         };
-        let result = (native.func)(Value::Int(5));
+        let result = apply_value(&Value::Native(native.clone()), Value::Int(5));
         assert!(result.is_err(), "a mistyped call must raise, never panic");
     }
 
@@ -156,7 +160,7 @@ mod tests {
         let Some(Value::Native(native)) = values.get("⌁↓") else {
             panic!("expected readLine to be a Value::Native");
         };
-        let result = (native.func)(Value::Int(5));
+        let result = apply_value(&Value::Native(native.clone()), Value::Int(5));
         assert!(result.is_err(), "a mistyped call must raise, never panic");
     }
 
@@ -167,7 +171,8 @@ mod tests {
         // hard-registered `AdtInfo` for `Failure`.
         let v = failure("EOF", "end of input");
         match &v {
-            Value::Adt { tag, args } => {
+            Value::Adt(a) => {
+                let (tag, args) = (&a.tag, &a.args);
                 assert_eq!(&**tag, "Failure");
                 assert_eq!(args.len(), 2);
                 assert!(matches!(&args[0], Value::Str(s) if &**s == "EOF"));
@@ -206,17 +211,27 @@ mod tests {
         let Some(Value::Native(write)) = values.get("⌁↑⌬") else {
             panic!("expected writeFile to be a Value::Native");
         };
-        let applied = (write.func)(Value::Str(Text::from("greeting.txt"))).expect("apply path");
+        let applied = apply_value(
+            &Value::Native(write.clone()),
+            Value::Str(Text::from("greeting.txt")),
+        )
+        .expect("apply path");
         let Value::Native(write_content) = &applied else {
             panic!("expected writeFile(path) to return a Value::Native");
         };
-        let result = (write_content.func)(Value::Str(Text::from("hello, file")));
+        let result = apply_value(
+            &Value::Native(write_content.clone()),
+            Value::Str(Text::from("hello, file")),
+        );
         assert!(matches!(result, Ok(Value::Unit)), "{result:?}");
 
         let Some(Value::Native(read)) = values.get("⌁↓⌬") else {
             panic!("expected readFile to be a Value::Native");
         };
-        let contents = (read.func)(Value::Str(Text::from("greeting.txt")));
+        let contents = apply_value(
+            &Value::Native(read.clone()),
+            Value::Str(Text::from("greeting.txt")),
+        );
         assert!(
             matches!(&contents, Ok(Value::Str(s)) if &**s == "hello, file"),
             "{contents:?}"
@@ -229,9 +244,13 @@ mod tests {
         let Some(Value::Native(read)) = values.get("⌁↓⌬") else {
             panic!("expected readFile to be a Value::Native");
         };
-        let result = (read.func)(Value::Str(Text::from("../secret.txt")));
+        let result = apply_value(
+            &Value::Native(read.clone()),
+            Value::Str(Text::from("../secret.txt")),
+        );
         match &result {
-            Err(Raised(Value::Adt { tag, args })) => {
+            Err(Raised(Value::Adt(a))) => {
+                let (tag, args) = (&a.tag, &a.args);
                 assert_eq!(&**tag, "Failure");
                 assert!(matches!(&args[0], Value::Str(s) if &**s == "PermissionDenied"));
             }
@@ -245,9 +264,13 @@ mod tests {
         let Some(Value::Native(read)) = values.get("⌁↓⌬") else {
             panic!("expected readFile to be a Value::Native");
         };
-        let result = (read.func)(Value::Str(Text::from("/etc/passwd")));
+        let result = apply_value(
+            &Value::Native(read.clone()),
+            Value::Str(Text::from("/etc/passwd")),
+        );
         match &result {
-            Err(Raised(Value::Adt { tag, args })) => {
+            Err(Raised(Value::Adt(a))) => {
+                let (tag, args) = (&a.tag, &a.args);
                 assert_eq!(&**tag, "Failure");
                 assert!(matches!(&args[0], Value::Str(s) if &**s == "PermissionDenied"));
             }
@@ -263,11 +286,18 @@ mod tests {
         let Some(Value::Native(write)) = values.get("⌁↑⌬") else {
             panic!("expected writeFile to be a Value::Native");
         };
-        let applied = (write.func)(Value::Str(Text::from("sub/nested.txt"))).expect("apply path");
+        let applied = apply_value(
+            &Value::Native(write.clone()),
+            Value::Str(Text::from("sub/nested.txt")),
+        )
+        .expect("apply path");
         let Value::Native(write_content) = &applied else {
             panic!("expected writeFile(path) to return a Value::Native");
         };
-        let result = (write_content.func)(Value::Str(Text::from("nested")));
+        let result = apply_value(
+            &Value::Native(write_content.clone()),
+            Value::Str(Text::from("nested")),
+        );
         assert!(matches!(result, Ok(Value::Unit)), "{result:?}");
         assert!(root.join("sub/nested.txt").exists());
     }
@@ -278,9 +308,13 @@ mod tests {
         let Some(Value::Native(read)) = values.get("⌁↓⌬") else {
             panic!("expected readFile to be a Value::Native");
         };
-        let result = (read.func)(Value::Str(Text::from("does-not-exist.txt")));
+        let result = apply_value(
+            &Value::Native(read.clone()),
+            Value::Str(Text::from("does-not-exist.txt")),
+        );
         match &result {
-            Err(Raised(Value::Adt { tag, args })) => {
+            Err(Raised(Value::Adt(a))) => {
+                let (tag, args) = (&a.tag, &a.args);
                 assert_eq!(&**tag, "Failure");
                 assert!(matches!(&args[0], Value::Str(s) if &**s == "IOError"));
             }
@@ -323,10 +357,14 @@ mod tests {
         let Some(Value::Native(read)) = values.get("⌁↓⌬") else {
             panic!("expected readFile to be a Value::Native");
         };
-        let result = (read.func)(Value::Str(Text::from("no-read.txt")));
+        let result = apply_value(
+            &Value::Native(read.clone()),
+            Value::Str(Text::from("no-read.txt")),
+        );
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
         match &result {
-            Err(Raised(Value::Adt { tag, args })) => {
+            Err(Raised(Value::Adt(a))) => {
+                let (tag, args) = (&a.tag, &a.args);
                 assert_eq!(&**tag, "Failure");
                 assert!(
                     matches!(&args[0], Value::Str(s) if &**s == "PermissionDenied"),

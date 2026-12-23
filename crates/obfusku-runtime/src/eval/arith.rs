@@ -137,7 +137,7 @@ mod tests {
 
     fn raised_tag(r: &EvalResult) -> String {
         match r {
-            Err(Raised(Value::Adt { tag, .. })) => tag.to_string(),
+            Err(Raised(Value::Adt(a))) => a.tag.to_string(),
             other => panic!("expected a raise, got {other:?}"),
         }
     }

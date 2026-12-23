@@ -162,3 +162,15 @@ fn a_second_program_on_one_thread_sees_its_own_record_layout() {
     assert_eq!(as_int(a), 2);
     assert_eq!(as_int(b), 1);
 }
+
+#[test]
+fn the_first_key_of_a_map_is_its_smallest() {
+    let v = run_full_ok("m ≔ ⊎(⊎(⍬)(7)(\"b\"))(3)(\"a\")\nresult ≔ ⟡ ⍇(m) { ⧫(k) → k ⟢ ⦰ → 0 }\n❧");
+    assert_eq!(as_int(v), 3);
+}
+
+#[test]
+fn a_partially_applied_native_is_reusable() {
+    let v = run_full_ok("put ≔ ⊙([1, 2])(0)\nresult ≔ put(30)[0] ✚ put(5)[0] ✚ put(7)[1]\n❧");
+    assert_eq!(as_int(v), 37);
+}

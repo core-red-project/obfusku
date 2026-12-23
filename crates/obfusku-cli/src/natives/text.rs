@@ -26,7 +26,7 @@
 
 use super::marshal::{
     adt, func, int_arg, invalid, list_from, list_of, optional, optional_of, result_of, str_arg,
-    str_value, vec_from_list,
+    str_value, text_arg, vec_from_list,
 };
 use super::registry::{Impl, Registry};
 use obfusku_runtime::eval::Raised;
@@ -57,7 +57,7 @@ fn list_of_strings(items: &[String]) -> Value {
 #[must_use]
 pub fn load() -> (Prelude, HashMap<String, Value>) {
     let mut r = Registry::default();
-    let mut add = |name: &'static str, ty: Type, arity: usize, f: Impl| {
+    let mut add = |name: &'static str, ty: Type, arity: u32, f: Impl| {
         r.add(name, &[], &[], ty, arity, f);
     };
 
@@ -105,7 +105,7 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         "⍴",
         func(Type::Str, Type::Int),
         1,
-        Rc::new(|a| Ok(Value::Int(str_arg("⍴", &a[0])?.chars().count() as i64))),
+        Rc::new(|a| Ok(Value::Int(text_arg("⍴", &a[0])?.char_len() as i64))),
     );
     add(
         "⊏",
@@ -119,13 +119,8 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
                     "'⊏' expects non-negative start and length, found {start}, {len}"
                 )));
             }
-            let text = str_arg("⊏", &a[2])?;
-            let piece: String = text
-                .chars()
-                .skip(start as usize)
-                .take(len as usize)
-                .collect();
-            Ok(str_value(&piece))
+            let text = text_arg("⊏", &a[2])?;
+            Ok(str_value(text.substr(start as usize, len as usize)))
         }),
     );
     add(
@@ -338,13 +333,14 @@ fn classify(word: &str, only_positional: &mut bool) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use obfusku_runtime::eval::apply_value;
 
     fn call(name: &str, args: Vec<Value>) -> Result<Value, Raised> {
         let (_, values) = load();
         let mut cur = values.get(name).unwrap().clone();
         for a in args {
             cur = match &cur {
-                Value::Native(f) => (f.func)(a)?,
+                Value::Native(_) => apply_value(&cur, a)?,
                 other => panic!("expected a native, got {other:?}"),
             };
         }
@@ -398,26 +394,18 @@ mod tests {
     fn parse_int_is_strict() {
         for bad in [" 5", "5 ", "", "1.5", "9223372036854775808"] {
             let v = call("↦", vec![str_value(bad)]).unwrap();
-            assert!(
-                matches!(v, Value::Adt { ref tag, .. } if &**tag == "✗"),
-                "{bad:?}"
-            );
+            assert!(matches!(v, Value::Adt(ref a) if &*a.tag == "✗"), "{bad:?}");
         }
         let v = call("↦", vec![str_value("-42")]).unwrap();
-        assert!(
-            matches!(v, Value::Adt { ref tag, ref args } if &**tag == "✓"
-            && matches!(args[0], Value::Int(-42)))
-        );
+        assert!(matches!(v, Value::Adt(ref a) if &*a.tag == "✓"
+            && matches!(a.args[0], Value::Int(-42))));
     }
 
     #[test]
     fn parse_real_rejects_non_finite() {
         for bad in ["nan", "inf", "-inf", "abc"] {
             let v = call("⇝", vec![str_value(bad)]).unwrap();
-            assert!(
-                matches!(v, Value::Adt { ref tag, .. } if &**tag == "✗"),
-                "{bad:?}"
-            );
+            assert!(matches!(v, Value::Adt(ref a) if &*a.tag == "✗"), "{bad:?}");
         }
     }
 
@@ -435,23 +423,23 @@ mod tests {
     fn arg_summary(v: &Value) -> Vec<String> {
         let mut out = Vec::new();
         let mut cur = v.clone();
-        while let Value::Adt { tag, args } = &cur {
-            if &**tag != "⁝" {
+        while let Value::Adt(node) = &cur {
+            if &*node.tag != "⁝" {
                 break;
             }
-            let Value::Adt { tag, args: a } = &args[0] else {
+            let Value::Adt(arg) = &node.args[0] else {
                 panic!("expected an argument value");
             };
-            out.push(match (&**tag, &a[..]) {
-                ("➤", [Value::Str(k), Value::Adt { tag: t, args: v }]) if &**t == "⧫" => {
-                    let Value::Str(v) = &v[0] else { panic!() };
+            out.push(match (&*arg.tag, &arg.args[..]) {
+                ("➤", [Value::Str(k), Value::Adt(o)]) if &*o.tag == "⧫" => {
+                    let Value::Str(v) = &o.args[0] else { panic!() };
                     format!("{k}={v}")
                 }
                 ("➤", [Value::Str(k), _]) => format!("{k}"),
                 ("◇", [Value::Str(p)]) => format!("_{p}"),
                 other => panic!("unexpected {other:?}"),
             });
-            let next = args[1].clone();
+            let next = node.args[1].clone();
             cur = next;
         }
         out

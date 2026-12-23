@@ -817,6 +817,7 @@ Map       ⍬ empty       Map<k, v>
           ⊛ size        Map<k, v> → Int
           ⌸ keys        Map<k, v> → List<k>                 ascending
           ⌹ values      Map<k, v> → List<v>                 by key
+          ⍇ first key   Map<k, v> → Optional<k>             Ord k, smallest; O(log n)
 
 Set       ⍭ empty       Set<k>
           ⊌ insert      Set<k> → k → Set<k>                 Ord k

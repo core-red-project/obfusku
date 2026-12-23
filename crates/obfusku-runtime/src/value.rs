@@ -5,10 +5,10 @@
 //! they need. Keeping the set of variants closed and small is what lets the
 //! generated equality, ordering and rendering (`ops`) be total functions.
 
-use crate::env::Env;
 use crate::eval::EvalResult;
-use crate::ir::Node;
+use crate::ir::{Member, Node};
 use crate::persistent::{PMap, PVec, Text};
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
@@ -16,17 +16,32 @@ use std::rc::Rc;
 /// A function written in Obfusku: code plus the environment it was created
 /// in (`SEMANTIC_CORE.md` §13).
 ///
-/// The environment is captured uniformly for every free variable, mutable
-/// cell or not. Whether a mutation is *seen* by the closure is decided by
-/// whether the captured value is the cell itself or a read of it, not by
-/// how capture works.
+/// Free variables are captured by value. Whether a mutation is *seen* by the
+/// closure is decided by whether the captured value is the cell itself or a
+/// read of it, not by how capture works.
 pub struct ClosureData {
-    /// The compiled body, run with the argument pushed onto `env`.
+    /// Parameters the body's frame holds.
+    pub arity: u32,
+    /// Arguments of a partial application, fewer than `arity`.
+    pub args: Vec<Value>,
+    /// Slots the body's frame needs.
+    pub slots: u32,
+    /// The compiled body.
     pub body: Rc<Node>,
-    /// The environment active where the `λ` was evaluated.
-    pub env: Env,
+    /// The outer values the body uses.
+    pub captured: Rc<[Value]>,
+    /// The recursive group it is a member of, if any.
+    pub group: Option<Rc<Group>>,
     /// The name it was bound to, for call traces; `λ` if anonymous.
     pub name: Rc<str>,
+}
+
+/// What the members of one activation of a local recursive group share.
+pub struct Group {
+    /// The functions.
+    pub members: Rc<[Member]>,
+    /// The outer values they use.
+    pub captured: Rc<[Value]>,
 }
 
 impl fmt::Debug for ClosureData {
@@ -43,10 +58,31 @@ impl fmt::Debug for ClosureData {
 /// evaluator has one calling convention. `name` is for `Debug` and `show`
 /// only.
 pub struct NativeFn {
-    /// Display name, e.g. in `<native name>`.
-    pub name: String,
-    /// The implementation. Raise an exception by returning `Err(Raised(..))`.
-    pub func: Box<dyn Fn(Value) -> EvalResult>,
+    /// The source name, for diagnostics and rendering.
+    pub name: Cow<'static, str>,
+    /// How many arguments `func` takes; at least one.
+    pub arity: u32,
+    /// Arguments already supplied by partial application.
+    pub args: Vec<Value>,
+    /// The host function; only ever called with exactly `arity` arguments.
+    pub func: NativeImpl,
+}
+
+/// The body of a native. Shared, so a partial application copies only its
+/// arguments.
+pub type NativeImpl = Rc<dyn Fn(&[Value]) -> EvalResult>;
+
+impl NativeFn {
+    /// A native value with no argument supplied yet.
+    #[must_use]
+    pub fn value(name: impl Into<Cow<'static, str>>, arity: u32, func: NativeImpl) -> Value {
+        Value::Native(Rc::new(NativeFn {
+            name: name.into(),
+            arity,
+            args: Vec::new(),
+            func,
+        }))
+    }
 }
 
 impl fmt::Debug for NativeFn {
@@ -54,6 +90,19 @@ impl fmt::Debug for NativeFn {
         write!(f, "<native fn {}>", self.name)
     }
 }
+
+/// A constructed value: the constructor's tag and its fields.
+#[derive(Debug)]
+pub struct Adt {
+    /// The constructor tag.
+    pub tag: Rc<str>,
+    /// The fields, in declaration order.
+    pub args: Box<[Value]>,
+}
+
+// Every slot, element and field holds a `Value`, so no variant may carry more
+// than one word (`ADR-031`).
+const _: () = assert!(size_of::<Value>() == 16);
 
 /// A runtime value.
 ///
@@ -85,13 +134,7 @@ pub enum Value {
     ///
     /// `Rc<[Value]>` rather than `Vec`: values are persistent, so cloning
     /// (every `Var` lookup) must share structure, not copy it.
-    Adt {
-        /// The constructor name, interned so equal tags are usually pointer
-        /// equal.
-        tag: Rc<str>,
-        /// The constructor's fields, in declaration order.
-        args: Rc<[Value]>,
-    },
+    Adt(Rc<Adt>),
     /// §9.2: a persistent, immutable sequence.
     Array(PVec),
     /// A persistent ordered map; keys ordered by the generated total order.
@@ -99,7 +142,7 @@ pub enum Value {
     /// A persistent ordered set (a map whose values are all `Unit`).
     Set(PMap),
     /// An immutable byte string (`⌭`, `ADR-027`).
-    Bytes(Rc<[u8]>),
+    Bytes(Rc<Vec<u8>>),
 }
 
 /// Frees a long `Cons` chain (or any deep ADT spine) without recursing.
@@ -108,30 +151,52 @@ pub enum Value {
 /// a long list. The uniquely owned spine is instead unlinked iteratively, so
 /// every node is dropped shallow.
 impl Drop for Value {
+    // Every value drop lands here, so the common case is inlined and only a
+    // spine about to be freed pays for the call.
+    #[inline]
     fn drop(&mut self) {
-        fn take_nested(args: &mut Rc<[Value]>, out: &mut Vec<Value>) {
-            if let Some(items) = Rc::get_mut(args) {
-                for item in items {
-                    if matches!(item, Value::Adt { .. }) {
-                        out.push(std::mem::replace(item, Value::Unit));
-                    }
+        if let Value::Adt(adt) = self
+            && !adt.args.is_empty()
+            && Rc::strong_count(adt) == 1
+        {
+            drop_spine(adt);
+        }
+    }
+}
+
+fn drop_spine(adt: &mut Rc<Adt>) {
+    fn take_nested(adt: &mut Rc<Adt>, out: &mut Vec<Value>) {
+        if let Some(adt) = Rc::get_mut(adt) {
+            for item in &mut adt.args {
+                // Only a child about to be freed can recurse; a shared one is
+                // a refcount decrement, not worth queueing.
+                if matches!(item, Value::Adt(a)
+                    if !a.args.is_empty() && Rc::strong_count(a) == 1)
+                {
+                    out.push(std::mem::replace(item, Value::Unit));
                 }
             }
         }
-        let Value::Adt { args, .. } = self else {
-            return;
-        };
-        let mut pending = Vec::new();
-        take_nested(args, &mut pending);
-        while let Some(mut node) = pending.pop() {
-            if let Value::Adt { args, .. } = &mut node {
-                take_nested(args, &mut pending);
-            }
+    }
+    let mut pending = Vec::new();
+    take_nested(adt, &mut pending);
+    while let Some(mut node) = pending.pop() {
+        if let Value::Adt(adt) = &mut node {
+            take_nested(adt, &mut pending);
         }
     }
 }
 
 impl Value {
+    /// The value built by constructor `tag` from `args`.
+    #[must_use]
+    pub fn adt(tag: impl Into<Rc<str>>, args: impl Into<Box<[Value]>>) -> Value {
+        Value::Adt(Rc::new(Adt {
+            tag: tag.into(),
+            args: args.into(),
+        }))
+    }
+
     /// Generated structural equality (`SEMANTIC_CORE.md` §18).
     ///
     /// Total and language-defined, never user-supplied. Cells compare by
@@ -148,17 +213,13 @@ impl Value {
             (Value::Bool(a), Value::Bool(b)) => a == b,
             (Value::Unit, Value::Unit) => true,
             (Value::Cell(a), Value::Cell(b)) => Rc::ptr_eq(a, b),
-            (Value::Adt { tag: t1, args: a1 }, Value::Adt { tag: t2, args: a2 }) => {
-                t1 == t2
-                    && a1.len() == a2.len()
-                    && a1.iter().zip(a2.iter()).all(|(x, y)| x.structural_eq(y))
+            (Value::Adt(a), Value::Adt(b)) => {
+                a.tag == b.tag
+                    && a.args.len() == b.args.len()
+                    && a.args.iter().zip(&b.args).all(|(x, y)| x.structural_eq(y))
             }
             (Value::Array(a), Value::Array(b)) => {
-                a.len() == b.len()
-                    && a.to_vec()
-                        .iter()
-                        .zip(b.to_vec().iter())
-                        .all(|(x, y)| x.structural_eq(y))
+                a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.structural_eq(y))
             }
             (Value::Map(a), Value::Map(b)) => {
                 let (ea, eb) = (a.entries(), b.entries());
@@ -187,17 +248,11 @@ mod tests {
     use super::*;
 
     fn adt(tag: &str, args: Vec<Value>) -> Value {
-        Value::Adt {
-            tag: Rc::from(tag),
-            args: Rc::from(args),
-        }
+        Value::adt(Rc::from(tag), args)
     }
 
     fn native() -> Value {
-        Value::Native(Rc::new(NativeFn {
-            name: "f".into(),
-            func: Box::new(Ok),
-        }))
+        NativeFn::value("f", 1, Rc::new(|a| Ok(a[0].clone())))
     }
 
     #[test]
@@ -265,7 +320,7 @@ mod tests {
 
     #[test]
     fn bytes_compare_by_content() {
-        let b = |xs: &[u8]| Value::Bytes(Rc::from(xs));
+        let b = |xs: &[u8]| Value::Bytes(Rc::new(xs.to_vec()));
         assert!(b(&[1, 2]).structural_eq(&b(&[1, 2])));
         assert!(!b(&[1, 2]).structural_eq(&b(&[2, 1])));
     }

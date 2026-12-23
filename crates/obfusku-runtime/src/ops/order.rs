@@ -25,7 +25,8 @@ pub fn cmp_total(a: &Value, b: &Value) -> Ordering {
         (Value::Str(x), Value::Str(y)) => x.as_bytes().cmp(y.as_bytes()),
         (Value::Bool(x), Value::Bool(y)) => x.cmp(y),
         (Value::Unit, Value::Unit) => Ordering::Equal,
-        (Value::Adt { tag: ta, args: aa }, Value::Adt { tag: tb, args: ab }) => {
+        (Value::Adt(a), Value::Adt(b)) => {
+            let (ta, tb, aa, ab) = (&a.tag, &b.tag, &a.args, &b.args);
             // The same constructor (the common case when sorting) needs no
             // declaration-order lookup.
             if ta == tb {
@@ -35,7 +36,7 @@ pub fn cmp_total(a: &Value, b: &Value) -> Ordering {
                 .cmp(&variants::ordinal(tb))
                 .then_with(|| ta.cmp(tb))
         }
-        (Value::Array(x), Value::Array(y)) => cmp_seq(x.to_vec().iter(), y.to_vec().iter()),
+        (Value::Array(x), Value::Array(y)) => cmp_seq(x.iter(), y.iter()),
         (Value::Map(x), Value::Map(y)) => {
             let (ex, ey) = (x.entries(), y.entries());
             cmp_seq(
@@ -102,10 +103,7 @@ mod tests {
         Value::Str(Text::from(s))
     }
     fn adt(tag: &str, args: Vec<Value>) -> Value {
-        Value::Adt {
-            tag: Rc::from(tag),
-            args: Rc::from(args),
-        }
+        Value::adt(Rc::from(tag), args)
     }
     fn array(xs: &[i64]) -> Value {
         Value::Array(PVec::from_vec(xs.iter().map(|&i| int(i)).collect()))
@@ -188,7 +186,7 @@ mod tests {
 
     #[test]
     fn bytes_compare_lexicographically() {
-        let b = |xs: &[u8]| Value::Bytes(Rc::from(xs));
+        let b = |xs: &[u8]| Value::Bytes(Rc::new(xs.to_vec()));
         assert_eq!(cmp_total(&b(&[1, 2]), &b(&[1, 3])), Ordering::Less);
     }
 

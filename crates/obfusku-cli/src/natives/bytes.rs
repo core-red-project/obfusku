@@ -21,7 +21,7 @@ use std::rc::Rc;
 
 /// Wraps owned bytes as a `⌭` value.
 fn bytes(data: Vec<u8>) -> Value {
-    Value::Bytes(Rc::from(data))
+    Value::Bytes(Rc::new(data))
 }
 
 /// `n` as a byte, or `InvalidOperation`: `⌭` elements are `0..=255`.
@@ -34,7 +34,7 @@ fn byte(op: &str, n: i64) -> Result<u8, obfusku_runtime::eval::Raised> {
 pub fn load() -> (Prelude, HashMap<String, Value>) {
     let mut r = Registry::default();
     let b = || Type::Adt("⌭".to_string(), vec![]);
-    let mut add = |name: &'static str, ty: Type, arity: usize, f: super::registry::Impl| {
+    let mut add = |name: &'static str, ty: Type, arity: u32, f: super::registry::Impl| {
         r.add(name, &[], &[], ty, arity, f);
     };
 
@@ -156,13 +156,14 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use obfusku_runtime::eval::apply_value;
 
     fn call(name: &str, args: Vec<Value>) -> Value {
         let (_, values) = load();
         let mut cur = values.get(name).unwrap().clone();
         for a in args {
             cur = match &cur {
-                Value::Native(f) => (f.func)(a).unwrap(),
+                Value::Native(_) => apply_value(&cur, a).unwrap(),
                 other => panic!("expected a native, got {other:?}"),
             };
         }
@@ -181,8 +182,8 @@ mod tests {
         let enc = call("⌭⌘", vec![str_value("añ")]);
         assert!(matches!(&enc, Value::Bytes(b) if b.len() == 3));
         let dec = call("⌭⍕", vec![enc]);
-        assert!(matches!(dec, Value::Adt { ref tag, .. } if &**tag == "✓"));
+        assert!(matches!(dec, Value::Adt(ref a) if &*a.tag == "✓"));
         let bad = call("⌭⍕", vec![bytes(vec![0xff])]);
-        assert!(matches!(bad, Value::Adt { ref tag, .. } if &**tag == "✗"));
+        assert!(matches!(bad, Value::Adt(ref a) if &*a.tag == "✗"));
     }
 }

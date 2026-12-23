@@ -11,7 +11,7 @@ Records were construction sugar with no way to read or change a field except by 
 
 **Generated operations.** Ordering and rendering join equality (`SEMANTIC_CORE.md` §18, §18.1): total, structural, language-defined, and a static error on any type with a function-typed part. `<`, `>`, `≤`, `≥` accept any such type; `⍕ : t → Str` renders any such value. They are enforced by *obligations*: each use records `(type, Eq | Ord | Show)`; an obligation on a variable a binding generalizes becomes a constraint on that binding's `Scheme`, and instantiating the scheme re-creates it at the call site. Native schemes can carry constraints (`⍋`, `⊎`, `⍕`). Obligations that are still unresolved when the module ends cannot hold a function type and are dropped.
 
-**Collections.** `Array` is a persistent 32-way trie with a tail buffer (`obfusku-runtime::pvec`): O(log₃₂ n) get/set/push. `Map` and `Set` are persistent AVL trees (`pmap`) over the generated order, with `Set` a map to `Unit`. Natives: `⊕ ⍪ ⌷ ⍳ ⊠ ⍋ ⇋ ⇌` (array), `⍬ ⊎ ⊖ ⌕ ⊛ ⌸ ⌹` (map), `⍭ ⊌ ⊝ ∈ ⊚ ⌻` (set) — `GLYPH_SYSTEM_DESIGN.md` §10.7.
+**Collections.** `Array` is a persistent 32-way trie with a tail buffer (`obfusku-runtime::pvec`): O(log₃₂ n) get/set/push. `Map` and `Set` are persistent AVL trees (`pmap`) over the generated order, with `Set` a map to `Unit`. Natives: `⊕ ⍪ ⌷ ⍳ ⊠ ⍋ ⇋ ⇌` (array), `⍬ ⊎ ⊖ ⌕ ⊛ ⌸ ⌹ ⍇` (map), `⍭ ⊌ ⊝ ∈ ⊚ ⌻` (set) — `GLYPH_SYSTEM_DESIGN.md` §10.7.
 
 **Ambient scope.** Imported modules are checked and evaluated against the same ambient environment as the entry module (stdlib and natives); previously they saw none of it. The language server runs the same pipeline as `check`.
 

@@ -37,10 +37,7 @@ const I64_MAX_EXCLUSIVE_AS_F64: f64 = 9_223_372_036_854_775_808.0;
 /// The built-in `IntegerOverflow` exception (`ADR-008`): arithmetic that
 /// leaves `i64` raises instead of wrapping, so a wrong answer is never silent.
 fn integer_overflow() -> Raised {
-    Raised(Value::Adt {
-        tag: Rc::from("IntegerOverflow"),
-        args: Rc::from(vec![]),
-    })
+    Raised(Value::adt(Rc::from("IntegerOverflow"), vec![]))
 }
 
 /// §20.3's table, applied directly — no reliance on `f64 as i64`'s own
@@ -297,10 +294,11 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use obfusku_runtime::eval::apply_value;
 
     fn call(name: &str, values: &HashMap<String, Value>, arg: Value) -> Result<Value, Raised> {
         match values.get(name).unwrap() {
-            Value::Native(f) => (f.func)(arg),
+            Value::Native(_) => apply_value(values.get(name).unwrap(), arg),
             _ => panic!("expected a native"),
         }
     }
@@ -339,7 +337,7 @@ mod tests {
         let (_, values) = load();
         for r in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             match &call("\u{2198}", &values, Value::Real(r)) {
-                Err(Raised(Value::Adt { tag, .. })) => assert_eq!(&**tag, "InvalidOperation"),
+                Err(Raised(Value::Adt(a))) => assert_eq!(&*a.tag, "InvalidOperation"),
                 other => panic!("expected InvalidOperation, got {other:?}"),
             }
         }
@@ -350,7 +348,7 @@ mod tests {
         let (_, values) = load();
         for r in [1e30, -1e30, I64_MAX_EXCLUSIVE_AS_F64, I64_MIN_AS_F64 * 1.1] {
             match &call("\u{2198}", &values, Value::Real(r)) {
-                Err(Raised(Value::Adt { tag, .. })) => assert_eq!(&**tag, "IntegerOverflow"),
+                Err(Raised(Value::Adt(a))) => assert_eq!(&*a.tag, "IntegerOverflow"),
                 other => panic!("expected IntegerOverflow, got {other:?}"),
             }
         }

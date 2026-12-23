@@ -11,6 +11,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `⍇`: the smallest key of a `Map` as an `Optional`, in O(log n), so a map can serve as a priority queue without listing every key (`⌸`).
 - Diagnostics catalog in [`docs/diagnostics.md`](docs/diagnostics.md) detailing all parser, typecheck, and runtime diagnostic codes with explanations, severity levels, and code examples.
 - Domain glossary in [`docs/glossary.md`](docs/glossary.md) standardizing canonical terminology across language syntax, types, evaluator, runtime capabilities, and tooling.
 - Workflow linting via `actionlint` in `Justfile` (`lint-workflows`, wired into `just check`).
@@ -18,7 +19,15 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Updated dependencies: `toml` to `1.2.2+spec-1.1.0` (with migration to `toml::from_str`), `lsp-server` to `0.10.0`, `serde_json` to `1.0.154`, and `unicode-normalization` to `0.1.26`.
+- Faster evaluation: a chain of `λ` compiles to one function, so a saturated call allocates one frame; the CLI uses the `mimalloc` allocator, a prefix slice (`⌷ 0 n`) shares structure instead of copying the array, and value drops and native application do less work.
+- Faster collections: a native given all its arguments at once is called once, without a closure per argument, and mapping, filtering, folding, comparing and rendering an `Array` no longer copy it first.
+- A runtime value takes 16 bytes instead of 40, which cuts memory use by more than half on large arrays and speeds up evaluation (`ADR-031`).
+- `obfusku-runtime`: `Value::Adt` holds an `Rc<Adt>` (build it with `Value::adt`) and `Value::Bytes` an `Rc<Vec<u8>>`.
+- Each function activation uses one flat frame and a closure copies the values it uses, so `≔` allocates nothing and reading a variable is one indexed load (`ADR-031`).
+- A native given all its arguments by name is resolved when the program is compiled rather than at each call.
+- A record field access remembers where the field was, and `⍴` and `⊏` index a text once, so a character-by-character loop is no longer quadratic.
+- `obfusku-runtime`: `NativeFn` now holds its `arity`, the arguments supplied so far and a shared `func` taking them all (`NativeImpl`); `name` is `Cow<'static, str>`.
+- Updated dependencies: `toml` to `1.2.2+spec-1.1.0` (with migration to `toml::from_str`), `lsp-server` to `0.10.0`, `serde_json` to `1.0.157` (clearing its advisories), `serde` to `1.0.230`, and `unicode-normalization` to `0.1.26`.
 - Updated GitHub Actions workflow steps across `ci.yml` and `release.yml` to the latest pinned commit SHAs.
 - Standardized boolean field and parameter naming across all crates to predicate prefixes (`is_*`, `has_*`, `should_*`), including manifest `Capabilities` (`has_console`, `has_env`, `has_args`, `has_clock`, `has_random`, `has_exit`), `Binding` (`is_exported`), `ValueDeclaration` (`is_mutable`, `is_exported`), and `FunctionDeclaration` (`is_exported`).
 - Renamed generic filenames and internal identifiers (`infer/data.rs` → `infer/constructors.rs`, `language/data.rs` → `language/algebraic.rs`, `data` → `payload`/`buffer`, `tmp` → `scratch_dir`, `handler` → `handler_expr`, `info` → `variant_meta`) to domain-precise terms.
@@ -31,6 +40,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `obfusku-typecheck`: a function-typed parameter prints with parentheses in diagnostics (`(Int → Int) → Bool`), a local `LetRec` reports every failing member, and reading or rebinding a cell of unknown type now detects infinite types. A `Match` with no arms is an error rather than a panic.
 - `obfusku-runtime`: an out-of-range index error records its source position.
 - `line_col` no longer panics on an offset inside a multi-byte glyph.
+
+### Fixed
+
+- A recursive function declared inside another function was never freed, so calling the outer one in a loop grew memory without bound.
 
 ## [1.1.0] — 2026-10-15
 
