@@ -9,14 +9,14 @@ use obfusku_diagnostics::{Diagnostic, Span};
 
 /// A binding whose type is known but possibly still mentions variables a
 /// *later* binding will pin down (`SEMANTIC_CORE.md` §19.1).
-struct Pending {
-    name: String,
-    is_exported: bool,
-    span: Span,
+pub(super) struct Pending {
+    pub(super) name: String,
+    pub(super) is_exported: bool,
+    pub(super) span: Span,
     /// `Some` if the value restriction allowed generalizing.
-    generalized: Option<Scheme>,
+    pub(super) generalized: Option<Scheme>,
     /// The type as inferred. Resolved only in the second pass.
-    raw_ty: Type,
+    pub(super) raw_ty: Type,
 }
 
 impl Pending {
@@ -59,10 +59,10 @@ impl Pending {
 /// Errors accumulate rather than abort, so one bad binding does not hide the
 /// problems in the others.
 pub(super) struct Session {
-    checker: Checker,
-    env: TypeEnv,
-    pending: Vec<Pending>,
-    errors: Vec<Diagnostic>,
+    pub(super) checker: Checker,
+    pub(super) env: TypeEnv,
+    pub(super) pending: Vec<Pending>,
+    pub(super) errors: Vec<Diagnostic>,
 }
 
 impl Session {
@@ -74,7 +74,10 @@ impl Session {
         let mut checker = Checker::new(registry);
         let mut env = TypeEnv::new();
         for (name, scheme) in prelude {
-            env.insert_top(name, checker.normalize_scheme(&scheme));
+            let scheme = checker.normalize_scheme(&scheme);
+            if !checker.restore_fact(&name, &scheme) {
+                env.insert_top(name, scheme);
+            }
         }
         Session {
             checker,
@@ -89,7 +92,10 @@ impl Session {
         match group {
             BindingGroup::Let(binding) => self.check_let(binding),
             BindingGroup::LetRec(members) => self.check_letrec(members),
+            BindingGroup::Interface(interface) => self.declare_interface(interface),
+            BindingGroup::Implement(implementation) => self.check_implementation(implementation),
         }
+        self.checker.discharge_implements();
     }
 
     /// §8.1: a `ValueDeclaration`'s annotation is unified with the inferred
@@ -173,6 +179,7 @@ impl Session {
         if errors.is_empty() {
             Ok(TypedModule {
                 bindings,
+                facts: checker.facts(),
                 warnings: checker.warnings,
             })
         } else {

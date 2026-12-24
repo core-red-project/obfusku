@@ -7,6 +7,8 @@
 //! directory order. The walk never follows symlinks (no cycles, no escaping
 //! the root) and skips hidden directories and Cargo's `target`.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// The outcome of searching a Project tree for a module by bare name
@@ -40,9 +42,45 @@ pub fn find_module_skipping(root: &Path, name: &str, skip: &[&str]) -> ModuleSea
             matches.push(path.to_path_buf());
         }
     });
+    outcome(matches)
+}
+
+/// The `.obk` files of each tree searched so far, by stem, so that a run
+/// walks a tree once however many imports it resolves.
+#[derive(Default)]
+pub struct ModuleIndex {
+    /// Keyed by root and whether directories were skipped.
+    trees: RefCell<HashMap<(PathBuf, bool), Tree>>,
+}
+
+type Tree = HashMap<String, Vec<PathBuf>>;
+
+impl ModuleIndex {
+    /// [`find_module_skipping`] against the remembered walk. `skip` must be
+    /// the same for every non-empty call on one root.
+    pub(crate) fn find(&self, root: &Path, name: &str, skip: &[&str]) -> ModuleSearch {
+        let mut trees = self.trees.borrow_mut();
+        let tree = trees
+            .entry((root.to_path_buf(), skip.is_empty()))
+            .or_insert_with(|| {
+                let mut tree = Tree::new();
+                walk_obk_files_skipping(root, skip, &mut |path| {
+                    if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                        tree.entry(stem.to_string())
+                            .or_default()
+                            .push(path.to_path_buf());
+                    }
+                });
+                tree
+            });
+        outcome(tree.get(name).cloned().unwrap_or_default())
+    }
+}
+
+fn outcome(mut matches: Vec<PathBuf>) -> ModuleSearch {
     match matches.len() {
         0 => ModuleSearch::NotFound,
-        1 => ModuleSearch::Found(matches.into_iter().next().expect("len checked above")),
+        1 => ModuleSearch::Found(matches.remove(0)),
         _ => ModuleSearch::Ambiguous(matches),
     }
 }

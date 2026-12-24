@@ -1,6 +1,7 @@
 //! Expressions as written (`CONCRETE_SYMBOLIC_GRAMMAR.md` §7, §12).
 
 use super::{BinOp, FunctionDeclaration, MatchArm, TypeRef, UnOp, ValueDeclaration};
+use obfusku_core::ast::Literal;
 use obfusku_diagnostics::Span;
 
 /// An expression.
@@ -13,6 +14,8 @@ pub enum Expression {
     Int(i64, Span),
     /// A real literal.
     Real(f64, Span),
+    /// A number with a width suffix (`ADR-033`).
+    Sized(Literal, Span),
     /// A string literal, escapes already resolved.
     Str(String, Span),
     /// `◉` or `◎`.
@@ -205,6 +208,7 @@ impl Expression {
         match self {
             Expression::Int(_, s)
             | Expression::Real(_, s)
+            | Expression::Sized(_, s)
             | Expression::Str(_, s)
             | Expression::Bool(_, s)
             | Expression::Unit(s)
@@ -246,6 +250,7 @@ impl Expression {
         match self {
             Expression::Int(..)
             | Expression::Real(..)
+            | Expression::Sized(..)
             | Expression::Str(..)
             | Expression::Bool(..)
             | Expression::Unit(..)

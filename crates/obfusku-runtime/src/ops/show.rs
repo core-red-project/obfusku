@@ -63,15 +63,30 @@ fn queue_seq<'a>(items: impl Iterator<Item = &'a Value>, pending: &mut Vec<Part>
     }
 }
 
+/// The non-finite floats have their own spelling.
+fn float(r: f64, out: &mut String, finite: impl FnOnce(&mut String)) {
+    if r.is_nan() {
+        out.push_str("NaN");
+    } else if r.is_infinite() {
+        out.push_str(if r > 0.0 { "∞" } else { "−∞" });
+    } else {
+        finite(out);
+    }
+}
+
 /// Writes what `v` starts with and queues the rest, in reading order.
 fn open(v: &Value, out: &mut String, pending: &mut Vec<Part>) {
     match v {
         Value::Int(i) => out.push_str(&i.to_string()),
-        Value::Real(r) if r.is_nan() => out.push_str("NaN"),
-        Value::Real(r) if r.is_infinite() => {
-            out.push_str(if *r > 0.0 { "∞" } else { "−∞" });
-        }
-        Value::Real(r) => drop(write!(out, "{r:?}")),
+        Value::Real(r) => float(*r, out, |out| {
+            let _ = write!(out, "{r:?}");
+        }),
+        Value::Real32(r) => float(f64::from(*r), out, |out| {
+            let _ = write!(out, "{r:?}");
+        }),
+        Value::Int32(i) => out.push_str(&i.to_string()),
+        Value::Int128(i) => out.push_str(&i.to_string()),
+        Value::Dec128(d) => out.push_str(&d.to_string()),
         Value::Str(s) => escape(s, out),
         Value::Bool(true) => out.push('◉'),
         Value::Bool(false) => out.push('◎'),

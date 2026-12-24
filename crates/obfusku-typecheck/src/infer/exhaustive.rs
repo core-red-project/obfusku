@@ -30,7 +30,13 @@ impl Checker {
         }
         match self.resolve(scrutinee_ty) {
             Type::Adt(name, args) => self.check_exhaustive_adt(&name, &args, patterns, span),
-            Type::Int | Type::Real | Type::Str => Err(Diagnostic::error(
+            Type::Int
+            | Type::Int32
+            | Type::Int128
+            | Type::Real32
+            | Type::Dec128
+            | Type::Real
+            | Type::Str => Err(Diagnostic::error(
                 "non-exhaustive match: this type has infinitely many values; a wildcard or \
                  variable arm is required",
                 span,

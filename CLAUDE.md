@@ -3,7 +3,7 @@
 ## Purpose
 An esoteric programming language where symbols embody meaning and ritual execution defines semantics.
 
-Obfusku investigates symbolic purity in programming language design. Rather than layering keywords on top of ASCII syntax, it grounds computation in immutable Core semantics: curried functions, algebraic data types, tail-call optimization, and sound Hindley-Milner type inference. Source code is tokenized with multi-byte Unicode preservation, parsed into surface AST, desugared into frozen Core AST, verified through strict Hindley-Milner inference, and executed on a lexical environment tree.
+Obfusku investigates symbolic purity in programming language design. Rather than layering keywords on top of ASCII syntax, it grounds computation in immutable Core semantics: curried functions, algebraic data types, tail-call optimization, and sound Hindley-Milner type inference. Source code is tokenized with multi-byte Unicode preservation, parsed into surface AST, desugared into frozen Core AST, verified through strict Hindley-Milner inference, and executed by a register bytecode virtual machine.
 
 ## Topology
 `workspace` — Non-monolithic Cargo workspace consisting of 8 modular crates under `crates/`:
@@ -12,7 +12,7 @@ Obfusku investigates symbolic purity in programming language design. Rather than
 - `crates/obfusku-diagnostics`: Source spans, diagnostic levels (Error, Warning, Note), and `SourceMap` with line/column resolution.
 - `crates/obfusku-syntax`: Multi-byte UTF-8 lexer, recursive descent parser, surface AST, and desugaring into Core AST.
 - `crates/obfusku-typecheck`: Principal Hindley-Milner type inference (Algorithm W), ADT registry, type arity, and pattern exhaustiveness.
-- `crates/obfusku-runtime`: Core AST evaluator, lexical environments (`Env`), closures, constant-stack tail-call optimization, exception unwinding, and native host bindings.
+- `crates/obfusku-runtime`: Bytecode compiler and register virtual machine, closures, constant-stack tail calls, parallel map, exception unwinding, and native host bindings.
 - `crates/obfusku-fmt`: Canonical source code formatter implementing strict operator precedence and semantic indentation rules.
 - `crates/obfusku-lsp`: Language Server Protocol (LSP) daemon providing real-time diagnostics over JSON-RPC.
 - `crates/obfusku-cli`: Command-line interface (`obfusku`), module resolution, bundled standard library (`stdlib.obk`), and interactive REPL (`ReplSession`).
@@ -43,7 +43,7 @@ just clean         # Clean build artifacts and caches
 | Diagnostic reporting, spans, source mapping | `crates/obfusku-diagnostics/` |
 | Lexer, parser, surface AST, desugaring | `crates/obfusku-syntax/` |
 | Type inference, exhaustiveness, ADT registry | `crates/obfusku-typecheck/` |
-| Evaluator, lexical environments, TCO, natives | `crates/obfusku-runtime/` |
+| Bytecode compiler, virtual machine, natives | `crates/obfusku-runtime/` |
 | Source code formatter engine | `crates/obfusku-fmt/` |
 | Language Server Protocol implementation | `crates/obfusku-lsp/` |
 | CLI entrypoint, module resolution, REPL | `crates/obfusku-cli/` |
@@ -65,7 +65,7 @@ Git hooks: `just install` points `core.hooksPath` at `.githooks/` (pre-commit en
 2. **Tokens** → `obfusku-syntax::parser`: Surface syntax AST (`Expression`, `Declaration`, `Module`).
 3. **Surface AST** → `obfusku-syntax::desugar`: Lowered into Core AST (`obfusku_core::ast::Module`). Synthesizes exception constructors and normalizes let/letrec groups.
 4. **Core AST** → `obfusku-typecheck::check`: Type inference with ADT registry, checking exhaustiveness and returning typed bindings.
-5. **Typed Core AST** → `obfusku-runtime::evaluate`: Evaluated in lexical environments with trampoline TCO and exception catching.
+5. **Typed Core AST** → `obfusku-runtime::evaluate`: Compiled to register bytecode and run, with tail calls and exception catching.
 
 ## Conventions
 - **Language Standard**: Rust 2024 edition (`rust-version = "1.93"`), pinned in `rust-toolchain.toml`.

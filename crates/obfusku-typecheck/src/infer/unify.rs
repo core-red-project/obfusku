@@ -39,6 +39,10 @@ impl Checker {
             }
             (Type::Int, Type::Int)
             | (Type::Real, Type::Real)
+            | (Type::Int32, Type::Int32)
+            | (Type::Int128, Type::Int128)
+            | (Type::Real32, Type::Real32)
+            | (Type::Dec128, Type::Dec128)
             | (Type::Str, Type::Str)
             | (Type::Bool, Type::Bool)
             | (Type::Unit, Type::Unit) => Ok(()),

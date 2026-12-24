@@ -31,6 +31,26 @@ impl Lexer<'_> {
         })
     }
 
+    /// `⟁` or `⧆`, with the width written after it (`ADR-033`).
+    fn scan_numeric_type(&mut self, start: usize, c: char) -> Token {
+        self.chars.next();
+        let mut end = start + c.len_utf8();
+        let width = self.scan_width(&mut end);
+        let integer = c == '⟁';
+        let kind = match width {
+            Some(32) if integer => TokenKind::TyInt32,
+            Some(128) if integer => TokenKind::TyInt128,
+            Some(32) => TokenKind::TyReal32,
+            Some(128) => TokenKind::TyDec128,
+            _ if integer => TokenKind::TyInt,
+            _ => TokenKind::TyReal,
+        };
+        Token {
+            kind,
+            span: self.span(start, end),
+        }
+    }
+
     /// Canon glyph names (`GLYPH_SYSTEM_DESIGN.md` §10.3/§10.4/§10.5):
     /// `⊘`/`⁝` are `List`'s `Nil`/`Cons` constructors, `⦰`/`⧫` are
     /// `Optional`'s `None`/`Some` constructors, `✓`/`✗` are `Result`'s
@@ -71,7 +91,7 @@ impl Lexer<'_> {
             | '⍭' | '⊌' | '⊝' | '∈' | '⊚' | '⌻' | '⌑' | '➤' | '◇' | '∥' | '⋆' | '⊓' | '⊔' | '⊗'
             | '∼' | '⋘' | '⋙' | '⊥' | '⊤' | '√' | '⌊' | '⌃' | '⌾' | '⋇' | 'ℯ' | 'ℓ' | '∿' | '∾'
             | '∠' | '⍥' | '∦' | 'ϖ' | '∞' | '⌶' | '⍂' | '⌯' | '⌮' | '⇧' | '⇩' | '⤳' | '⊢' | '⊣'
-            | '⍸' => c.to_string(),
+            | '⍸' | '⇶' => c.to_string(),
             _ => return None,
         };
         self.chars.next();
@@ -168,8 +188,9 @@ impl Lexer<'_> {
             '☈' => TokenKind::ExceptionDecl,
             '.' => TokenKind::Dot,
             '☊' => TokenKind::Catch,
-            '⟁' => TokenKind::TyInt,
-            '⧆' => TokenKind::TyReal,
+            '⌬' => TokenKind::InterfaceDecl,
+            '⊨' => TokenKind::ImplementDecl,
+            '⟁' | '⧆' => return Some(self.scan_numeric_type(start, c)),
             '⌘' => TokenKind::TyStr,
             '○' => TokenKind::TyBool,
             '∅' => TokenKind::TyUnit,

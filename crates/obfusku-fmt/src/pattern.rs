@@ -13,6 +13,7 @@ impl Printer {
             Pattern::Wildcard(_) => self.push('_'),
             Pattern::Int(value, _) => self.int(*value),
             Pattern::Real(value, _) => self.real(*value),
+            Pattern::Sized(value, _) => self.sized(value),
             Pattern::Str(value, _) => self.string_literal(value),
             Pattern::Bool(value, _) => self.push(if *value { TRUE } else { FALSE }),
             Pattern::Constructor { tag, args, .. } => {

@@ -19,6 +19,7 @@ use obfusku_runtime::Value;
 use obfusku_runtime::eval::Raised;
 use obfusku_runtime::ops::cmp_total;
 use obfusku_typecheck::{Constraint, Prelude, Type, TypeVarId};
+use rust_decimal::Decimal;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -99,10 +100,113 @@ fn real_arg(op: &str, v: &Value) -> Result<f64, Raised> {
     }
 }
 
+/// A number of any width, held exactly enough to convert from.
+enum Number {
+    Int(i128),
+    Real(f64),
+    Dec(Decimal),
+}
+
+fn number(op: &str, v: &Value) -> Result<Number, Raised> {
+    Ok(match v {
+        Value::Int(n) => Number::Int(i128::from(*n)),
+        Value::Int32(n) => Number::Int(i128::from(*n)),
+        Value::Int128(n) => Number::Int(**n),
+        Value::Real(x) => Number::Real(*x),
+        Value::Real32(x) => Number::Real(f64::from(*x)),
+        Value::Dec128(d) => Number::Dec(**d),
+        other => return Err(invalid(format!("'{op}' expects a number, found {other:?}"))),
+    })
+}
+
+/// `2^127`, the first `f64` outside `i128`.
+const I128_EXCLUSIVE_AS_F64: f64 = 170_141_183_460_469_231_731_687_303_715_884_105_728.0;
+
+/// Truncation toward zero (`ADR-033`).
+fn to_i128(op: &str, v: &Value) -> Result<i128, Raised> {
+    match number(op, v)? {
+        Number::Int(n) => Ok(n),
+        Number::Real(x) if !x.is_finite() => Err(invalid(format!(
+            "'{op}' expects a finite number, found {x}"
+        ))),
+        Number::Real(x) => {
+            let whole = x.trunc();
+            if (-I128_EXCLUSIVE_AS_F64..I128_EXCLUSIVE_AS_F64).contains(&whole) {
+                Ok(whole as i128)
+            } else {
+                Err(integer_overflow())
+            }
+        }
+        Number::Dec(d) => i128::try_from(d.trunc()).map_err(|_| integer_overflow()),
+    }
+}
+
+fn to_f64(op: &str, v: &Value) -> Result<f64, Raised> {
+    Ok(match number(op, v)? {
+        Number::Int(n) => n as f64,
+        Number::Real(x) => x,
+        // Through the digits, which rounds to nearest.
+        Number::Dec(d) => d.to_string().parse().unwrap_or(f64::NAN),
+    })
+}
+
+fn to_decimal(op: &str, v: &Value) -> Result<Decimal, Raised> {
+    match number(op, v)? {
+        Number::Int(n) => Decimal::try_from_i128_with_scale(n, 0).map_err(|_| integer_overflow()),
+        Number::Dec(d) => Ok(d),
+        Number::Real(x) if !x.is_finite() => Err(invalid(format!(
+            "'{op}' expects a finite number, found {x}"
+        ))),
+        // The shortest digits that read back as `x`, so `0.1` stays `0.1`.
+        Number::Real(x) => {
+            let digits = match v {
+                Value::Real32(x) => x.to_string(),
+                _ => x.to_string(),
+            };
+            digits.parse().map_err(|_| integer_overflow())
+        }
+    }
+}
+
+/// The type glyphs as functions (`ADR-033`).
+fn conversions(r: &mut Registry) {
+    let mut add = |name: &'static str, to: Type, f: fn(&Value) -> Result<Value, Raised>| {
+        r.add(
+            name,
+            &[0],
+            &[(0, Constraint::Numeric)],
+            func(Type::Var(TypeVarId(0)), to),
+            1,
+            Rc::new(move |a| f(&a[0])),
+        );
+    };
+    add("⟁", Type::Int, |v| {
+        i64::try_from(to_i128("⟁", v)?)
+            .map(Value::Int)
+            .map_err(|_| integer_overflow())
+    });
+    add("⟁³²", Type::Int32, |v| {
+        i32::try_from(to_i128("⟁³²", v)?)
+            .map(Value::Int32)
+            .map_err(|_| integer_overflow())
+    });
+    add("⟁¹²⁸", Type::Int128, |v| {
+        to_i128("⟁¹²⁸", v).map(|n| Value::Int128(Rc::new(n)))
+    });
+    add("⧆", Type::Real, |v| to_f64("⧆", v).map(Value::Real));
+    add("⧆³²", Type::Real32, |v| {
+        to_f64("⧆³²", v).map(|x| Value::Real32(x as f32))
+    });
+    add("⧆¹²⁸", Type::Dec128, |v| {
+        to_decimal("⧆¹²⁸", v).map(|d| Value::Dec128(Rc::new(d)))
+    });
+}
+
 /// `↗` and `↘` with their type schemes.
 #[must_use]
 pub fn load() -> (Prelude, HashMap<String, Value>) {
     let mut r = Registry::default();
+    conversions(&mut r);
     let (int, real) = (Type::Int, Type::Real);
     let binary = |t: &Type| func(t.clone(), func(t.clone(), t.clone()));
     let unary = |t: &Type| func(t.clone(), t.clone());

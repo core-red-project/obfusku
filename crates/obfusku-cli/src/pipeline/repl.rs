@@ -92,7 +92,14 @@ impl ReplSession {
                 .map_err(|d| vec![d])?;
 
         // Nothing below can fail, so the session only changes on success.
-        let last = bindings.last().map_or(Value::Unit, |(_, _, v)| v.clone());
+        // Only what the line itself wrote is worth echoing.
+        let written = core_module
+            .all_bindings()
+            .filter(|b| b.span != Span::default())
+            .last();
+        let last = written
+            .and_then(|w| bindings.iter().rfind(|(name, _, _)| *name == w.name))
+            .map_or(Value::Unit, |(_, _, v)| v.clone());
         self.own_names
             .extend(core_module.all_bindings().map(|b| b.name.clone()));
         self.type_prelude.extend(export_types(&typed, false));

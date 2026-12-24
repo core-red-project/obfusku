@@ -7,6 +7,7 @@ use crate::value::Value;
 use obfusku_core::ast::{BinOp, UnOp};
 use obfusku_diagnostics::Span;
 use std::cmp::Ordering;
+use std::rc::Rc;
 
 /// `Some(n)` as an `Int`, or `IntegerOverflow` when the operation had no
 /// representable result.
@@ -84,22 +85,93 @@ pub(super) fn eval_binop(op: BinOp, lv: Value, rv: Value, span: Span) -> EvalRes
 
         (Xor, Value::Bool(a), Value::Bool(b)) => Ok(Value::Bool(a != b)),
 
-        (op, a, b) => Err(Raised(err_value(
-            span,
-            format!(
-                "invalid operand types for operator (typecheck should have rejected this): \
-                 {op:?} on {a:?}, {b:?}"
-            ),
-        ))),
+        (op, a, b) => sized(op, &a, &b, span),
     }
 }
 
+/// The operators of the widths other than 64 (`ADR-033`).
+fn sized(op: BinOp, lv: &Value, rv: &Value, span: Span) -> EvalResult {
+    match (lv, rv) {
+        (&Value::Int32(a), &Value::Int32(b)) => {
+            let out = match op {
+                BinOp::Add => a.checked_add(b),
+                BinOp::Sub => a.checked_sub(b),
+                BinOp::Mul => a.checked_mul(b),
+                BinOp::Div | BinOp::Mod if b == 0 => return Err(Raised(division_by_zero(span))),
+                BinOp::Div => a.checked_div(b),
+                BinOp::Mod => a.checked_rem(b),
+                _ => return Err(mismatch(op, &Value::Int32(a), &Value::Int32(b), span)),
+            };
+            exact(out.map(Value::Int32), span)
+        }
+        (Value::Int128(a), Value::Int128(b)) => {
+            let (a, b) = (**a, **b);
+            let out = match op {
+                BinOp::Add => a.checked_add(b),
+                BinOp::Sub => a.checked_sub(b),
+                BinOp::Mul => a.checked_mul(b),
+                BinOp::Div | BinOp::Mod if b == 0 => return Err(Raised(division_by_zero(span))),
+                BinOp::Div => a.checked_div(b),
+                BinOp::Mod => a.checked_rem(b),
+                _ => {
+                    let (a, b) = (Value::Int128(a.into()), Value::Int128(b.into()));
+                    return Err(mismatch(op, &a, &b, span));
+                }
+            };
+            exact(out.map(|n| Value::Int128(Rc::new(n))), span)
+        }
+        (Value::Dec128(a), Value::Dec128(b)) => {
+            let (a, b) = (**a, **b);
+            let out = match op {
+                BinOp::Add => a.checked_add(b),
+                BinOp::Sub => a.checked_sub(b),
+                BinOp::Mul => a.checked_mul(b),
+                BinOp::Div if b.is_zero() => return Err(Raised(division_by_zero(span))),
+                BinOp::Div => a.checked_div(b),
+                _ => {
+                    let (a, b) = (Value::Dec128(a.into()), Value::Dec128(b.into()));
+                    return Err(mismatch(op, &a, &b, span));
+                }
+            };
+            exact(out.map(|n| Value::Dec128(Rc::new(n))), span)
+        }
+        (&Value::Real32(a), &Value::Real32(b)) => Ok(Value::Real32(match op {
+            BinOp::Add => a + b,
+            BinOp::Sub => a - b,
+            BinOp::Mul => a * b,
+            BinOp::Div => a / b,
+            _ => return Err(mismatch(op, &Value::Real32(a), &Value::Real32(b), span)),
+        })),
+        (a, b) => Err(mismatch(op, a, b, span)),
+    }
+}
+
+fn exact(result: Option<Value>, span: Span) -> EvalResult {
+    result.ok_or_else(|| Raised(integer_overflow(span)))
+}
+
+fn mismatch(op: BinOp, a: &Value, b: &Value, span: Span) -> Raised {
+    Raised(err_value(
+        span,
+        format!(
+            "invalid operand types for operator (typecheck should have rejected this): \
+                 {op:?} on {a:?}, {b:?}"
+        ),
+    ))
+}
+
 /// Applies a unary operator. `-i64::MIN` is the one unrepresentable negation.
-pub(super) fn eval_unop(op: UnOp, v: Value, span: Span) -> EvalResult {
+pub(super) fn eval_unop(op: UnOp, v: &Value, span: Span) -> EvalResult {
     match (op, v) {
-        (UnOp::Not, Value::Bool(b)) => Ok(Value::Bool(!b)),
-        (UnOp::Neg, Value::Int(n)) => checked(n.checked_neg(), span),
-        (UnOp::Neg, Value::Real(n)) => Ok(Value::Real(-n)),
+        (UnOp::Not, &Value::Bool(b)) => Ok(Value::Bool(!b)),
+        (UnOp::Neg, &Value::Int(n)) => checked(n.checked_neg(), span),
+        (UnOp::Neg, &Value::Real(n)) => Ok(Value::Real(-n)),
+        (UnOp::Neg, &Value::Int32(n)) => exact(n.checked_neg().map(Value::Int32), span),
+        (UnOp::Neg, Value::Int128(n)) => {
+            exact(n.checked_neg().map(|n| Value::Int128(Rc::new(n))), span)
+        }
+        (UnOp::Neg, &Value::Real32(n)) => Ok(Value::Real32(-n)),
+        (UnOp::Neg, Value::Dec128(n)) => Ok(Value::Dec128(Rc::new(-**n))),
         (op, v) => Err(Raised(err_value(
             span,
             format!(
@@ -172,7 +244,7 @@ mod tests {
             );
         }
         assert_eq!(
-            raised_tag(&eval_unop(UnOp::Neg, int(i64::MIN), Span::default())),
+            raised_tag(&eval_unop(UnOp::Neg, &int(i64::MIN), Span::default())),
             "IntegerOverflow"
         );
     }
@@ -248,12 +320,12 @@ mod tests {
     fn unary_not_and_negation() {
         assert!(!bool_of(eval_unop(
             UnOp::Not,
-            Value::Bool(true),
+            &Value::Bool(true),
             Span::default()
         )));
-        assert_eq!(int_of(eval_unop(UnOp::Neg, int(3), Span::default())), -3);
+        assert_eq!(int_of(eval_unop(UnOp::Neg, &int(3), Span::default())), -3);
         assert!(matches!(
-            eval_unop(UnOp::Neg, Value::Real(1.5), Span::default()),
+            eval_unop(UnOp::Neg, &Value::Real(1.5), Span::default()),
             Ok(Value::Real(x)) if x == -1.5
         ));
     }
@@ -265,7 +337,7 @@ mod tests {
             "InvalidOperation"
         );
         assert_eq!(
-            raised_tag(&eval_unop(UnOp::Not, int(1), Span::default())),
+            raised_tag(&eval_unop(UnOp::Not, &int(1), Span::default())),
             "InvalidOperation"
         );
     }

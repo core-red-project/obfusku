@@ -8,7 +8,7 @@ use super::lowerer::{Lowered, Lowerer, both, collect_all, fail};
 use super::mutability::{explicit_captures, rebind_targets};
 use super::types::{declared_function_type, lower_type_ref, rename_type_params, type_var_names};
 use crate::ast::{
-    Argument, BinOp, Expression, FunctionDeclaration, MatchArm, Parameter, Stage, UnOp,
+    Argument, BinOp, Expression, FunctionDeclaration, MatchArm, Parameter, Stage, TypeRef, UnOp,
     ValueDeclaration,
 };
 use obfusku_core::ast::{self as core, Literal};
@@ -79,6 +79,7 @@ impl Lowerer {
         match expr {
             Expression::Int(v, span) => Ok(core::Expr::Lit(Literal::Int(*v), *span)),
             Expression::Real(v, span) => Ok(core::Expr::Lit(Literal::Real(*v), *span)),
+            Expression::Sized(v, span) => Ok(core::Expr::Lit(v.clone(), *span)),
             Expression::Str(v, span) => Ok(core::Expr::Lit(Literal::Str(v.clone()), *span)),
             Expression::Bool(v, span) => Ok(core::Expr::Lit(Literal::Bool(*v), *span)),
             Expression::Unit(span) => Ok(core::Expr::Lit(Literal::Unit, *span)),
@@ -121,7 +122,7 @@ impl Lowerer {
             },
 
             Expression::Lambda { params, body, span } => {
-                self.lower_lambda(params, body, *span, pipe_ref)
+                self.lower_lambda(params, body, *span, pipe_ref, true)
             }
             Expression::Application {
                 callable,
@@ -232,16 +233,26 @@ impl Lowerer {
         body: &Expression,
         span: Span,
         pipe_ref: Option<&str>,
+        keep_types: bool,
     ) -> Lowered<core::Expr> {
-        self.check_closure_rebinds(body)?;
+        // A parameter is not a free variable, so the capture check sees none
+        // of them as mutable.
+        let names = params.iter().map(|p| (p.name.clone(), false));
+        self.with_mutability(names, |l| l.check_closure_rebinds(body))?;
         let rename = self.rename_type_variables(params);
-        let mut result = self.lower_expr(body, pipe_ref)?;
+        let cells = params.iter().map(|p| {
+            let is_cell =
+                |t: &TypeRef| matches!(lower_type_ref(t), obfusku_core::types::Type::Cell(_));
+            (p.name.clone(), p.ty.as_ref().is_some_and(is_cell))
+        });
+        let mut result = self.with_mutability(cells, |l| l.lower_expr(body, pipe_ref))?;
         for p in params.iter().rev() {
             result = core::Expr::Lambda {
                 param: p.name.clone(),
                 param_ty: p
                     .ty
                     .as_ref()
+                    .filter(|_| keep_types)
                     .map(|t| rename_type_params(lower_type_ref(t), &rename)),
                 body: Rc::new(result),
                 span,
@@ -363,7 +374,10 @@ impl Lowerer {
         let arms = collect_all(arms.iter().map(|arm| {
             // A bad pattern skips its arm's result: its binders are unknown.
             let pattern = self.lower_pattern(&arm.pattern)?;
-            let result = self.lower_expr(&arm.result, pipe_ref)?;
+            let mut binders = Vec::new();
+            arm.pattern.binders(&mut binders);
+            let binders = binders.into_iter().map(|name| (name, false));
+            let result = self.with_mutability(binders, |l| l.lower_expr(&arm.result, pipe_ref))?;
             Ok(core::MatchArm {
                 pattern,
                 result: Rc::new(result),
@@ -483,7 +497,7 @@ impl Lowerer {
     /// annotations, not a distinct expression shape, so it reuses lambda
     /// lowering (and its capture checks, §13).
     ///
-    /// The parameter annotations are deliberately *not* copied to `param_ty`:
+    /// The parameter annotations are deliberately *not* kept as `param_ty`:
     /// they reach the checker through the binding's `declared_type`, and
     /// stating them twice would check one annotation by two mechanisms.
     pub(super) fn lower_function_declaration(
@@ -495,11 +509,11 @@ impl Lowerer {
             .iter()
             .map(|p| Parameter {
                 name: p.name.clone(),
-                ty: None,
+                ty: Some(p.ty.clone()),
                 span: p.span,
             })
             .collect();
-        self.lower_lambda(&params, &function.body, function.span, None)
+        self.lower_lambda(&params, &function.body, function.span, None, false)
     }
 
     /// The Core binding for a function declaration, local or top-level.

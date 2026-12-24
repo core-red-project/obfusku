@@ -1,7 +1,7 @@
 //! Storage for top-level names.
 
 use crate::value::Value;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -16,6 +16,8 @@ pub struct GlobalCell {
     pub name: Rc<str>,
     /// `None` until the binding has been evaluated.
     pub value: RefCell<Option<Value>>,
+    /// How many arguments the function takes, when known before it has run.
+    declared: Cell<Option<u32>>,
 }
 
 impl GlobalCell {
@@ -25,7 +27,21 @@ impl GlobalCell {
         Rc::new(GlobalCell {
             name: Rc::from(name),
             value: RefCell::new(value),
+            declared: Cell::new(None),
         })
+    }
+
+    pub(crate) fn declare_arity(&self, arity: u32) {
+        self.declared.set(Some(arity));
+    }
+
+    /// The arguments the named function still takes, if known.
+    pub(crate) fn arity(&self) -> Option<u32> {
+        match &*self.value.borrow() {
+            Some(Value::Closure(c)) => Some(c.proto.arity - c.args.len() as u32),
+            Some(Value::Native(n)) => Some(n.arity - n.args.len() as u32),
+            _ => self.declared.get(),
+        }
     }
 }
 

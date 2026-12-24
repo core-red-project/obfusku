@@ -36,6 +36,36 @@ pub enum Declaration {
     /// `"☈" Variant`: adds one variant to the open `Exception` type
     /// (`ADR-026`).
     Exception(VariantDecl),
+    /// `"⌬" Tag "(" name ")" "{" … "}"` (`ADR-034`).
+    Interface(InterfaceDeclaration),
+    /// `"⊨" Tag "(" Target ")" "{" … "}"`.
+    Implement(ImplementDeclaration),
+}
+
+/// An interface: named method signatures over one type variable.
+#[derive(Debug, Clone)]
+pub struct InterfaceDeclaration {
+    /// The interface's name.
+    pub name: String,
+    /// The type variable every signature starts with.
+    pub param: String,
+    /// Each method's name, type and span.
+    pub methods: Vec<(String, TypeRef, Span)>,
+    /// The whole declaration.
+    pub span: Span,
+}
+
+/// One type's implementation of an interface.
+#[derive(Debug, Clone)]
+pub struct ImplementDeclaration {
+    /// The interface.
+    pub interface: String,
+    /// A base type or a type name.
+    pub target: TypeRef,
+    /// The methods.
+    pub methods: Vec<FunctionDeclaration>,
+    /// The whole declaration.
+    pub span: Span,
 }
 
 impl Declaration {
@@ -48,6 +78,8 @@ impl Declaration {
             Declaration::Type(t) => t.span,
             Declaration::Import(i) => i.span,
             Declaration::Exception(v) => v.span,
+            Declaration::Interface(d) => d.span,
+            Declaration::Implement(d) => d.span,
         }
     }
 }

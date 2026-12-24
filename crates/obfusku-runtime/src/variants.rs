@@ -13,8 +13,11 @@
 //! anywhere. The cost is that one thread evaluates one program at a time,
 //! which [`register`] makes explicit by replacing earlier declarations.
 
+use crate::value::Value;
 use obfusku_core::ast::TypeDecl;
 use obfusku_core::exception::BUILTIN_EXCEPTIONS;
+use obfusku_core::types::Type;
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -78,6 +81,32 @@ impl Table {
     }
 }
 
+/// The key a value's implementations are filed under
+/// ([`Type::key`](obfusku_core::types::Type::key)).
+pub(crate) fn type_key(value: &Value) -> Option<Cow<'static, str>> {
+    let ty = match value {
+        Value::Int(_) => Type::Int,
+        Value::Int32(_) => Type::Int32,
+        Value::Int128(_) => Type::Int128,
+        Value::Real(_) => Type::Real,
+        Value::Real32(_) => Type::Real32,
+        Value::Dec128(_) => Type::Dec128,
+        Value::Str(_) => Type::Str,
+        Value::Bool(_) => Type::Bool,
+        Value::Unit => Type::Unit,
+        Value::Array(_) => return Some(Cow::Borrowed("Array")),
+        Value::Map(_) => return Some(Cow::Borrowed("Map")),
+        Value::Set(_) => return Some(Cow::Borrowed("Set")),
+        Value::Bytes(_) => return Some(Cow::Borrowed("⌭")),
+        Value::Adt(adt) => {
+            let found = TABLE.with(|t| t.borrow().variants.get(&*adt.tag).map(|v| v.adt.clone()));
+            return found.map(|name| Cow::Owned(name.to_string()));
+        }
+        Value::Closure(_) | Value::Native(_) | Value::Cell(_) => return None,
+    };
+    ty.key().map(|k| Cow::Owned(k.to_string()))
+}
+
 /// Records every constructor of `decls`. A type declared again (another
 /// program evaluated on this thread) replaces the earlier declaration of
 /// the same name; `Exception` only ever gains variants.
@@ -93,6 +122,36 @@ pub fn register(decls: &[TypeDecl]) {
             for v in &td.variants {
                 t.add(&td.tag, &v.tag, v.field_names.clone());
             }
+        }
+    });
+}
+
+/// The constructors known to this thread, as data another can take.
+pub(crate) fn snapshot() -> Vec<(String, String, usize, Option<Vec<String>>)> {
+    TABLE.with(|t| {
+        t.borrow()
+            .variants
+            .iter()
+            .map(|(tag, m)| {
+                let fields = m.field_names.as_ref().map(|f| f.to_vec());
+                (tag.clone(), m.adt.to_string(), m.ordinal, fields)
+            })
+            .collect()
+    })
+}
+
+/// Makes this thread know what a [`snapshot`] holds.
+pub(crate) fn restore(snapshot: &[(String, String, usize, Option<Vec<String>>)]) {
+    GENERATION.set(GENERATION.get() + 1);
+    TABLE.with(|t| {
+        let mut t = t.borrow_mut();
+        for (tag, adt, ordinal, fields) in snapshot {
+            let meta = VariantMeta {
+                adt: Rc::from(adt.as_str()),
+                ordinal: *ordinal,
+                field_names: fields.clone().map(Rc::from),
+            };
+            t.variants.insert(tag.clone(), meta);
         }
     });
 }

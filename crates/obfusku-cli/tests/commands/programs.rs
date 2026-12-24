@@ -367,3 +367,232 @@ fn recursion_through_a_native_callback_is_a_clean_error() {
     assert_eq!(out.status.code(), Some(1), "{out:?}");
     assert!(String::from_utf8_lossy(&out.stderr).contains("recursion limit exceeded"));
 }
+
+/// Handlers across frames, over-application and argument order, the places a
+/// register machine can differ from the semantics.
+#[test]
+fn the_machine_keeps_handlers_order_and_over_application() {
+    let tree = TempTree::new();
+    let file = tree.write(
+        "vm.obk",
+        r"λdown(n: ⟁): ⟁ → ⟡ (n ≡ 0) {
+  ◉ → 1 ÷ 0
+  ⟢ ◎ → 1 ✚ down(n ☠︎ 1)
+}
+λguard(n: ⟁): ⟁ → ☊ (down(n)) λ(e) → n
+const ≔ λ(a) → ⟡ (a > 0) {
+  ◉ → λ(b) → a ✚ b
+  ⟢ ◎ → λ(b) → b
+}
+λspin(n: ⟁, acc: ⟁): ⟁ → ⟡ (n ≡ 0) {
+  ◉ → acc
+  ⟢ ◎ → spin(n ☠︎ 1, acc ✚ guard(n))
+}
+a ≔ ⌁↑(⍕(spin(100, 0)))
+b ≔ ⌁↑(⍕(const(40, 2)))
+c ≔ ⌁↑(⍕(down(50000) ✚ 1))
+❧
+",
+    );
+    let out = bin().arg("run").arg(file).output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.starts_with("5050\n42\n"), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("DivisionByZero"),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn sized_numbers_compute_convert_and_overflow() {
+    let tree = TempTree::new();
+    let file = tree.write(
+        "widths.obk",
+        r#"a ≔ ⌁↑(⍕(2147483646³² ✚ 1³²))
+b ≔ ⌁↑(⍕(⟁¹²⁸(9000000000000000000) ✱ ⟁¹²⁸(9000000000000000000)))
+c ≔ ⌁↑(⍕(0.1¹²⁸ ✚ 0.2¹²⁸ ≡ 0.3¹²⁸))
+d ≔ ⌁↑(⍕(⟁³²(3.9) ☠︎ 10³²))
+e ≔ ⌁↑(⍕(1.5³² ✱ 2.0³²))
+f ≔ ⌁↑(⍕(⧆¹²⁸(0.1) ✱ 3.0¹²⁸))
+g ≔ ⌁↑(☊ (⍕(2147483647³² ✚ 1³²)) λ(x) → "caught")
+❧
+"#,
+    );
+    let out = bin().arg("run").arg(file).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "2147483647\n81000000000000000000000000000000000000\n◉\n-7\n3.0\n0.30\ncaught\n∅\n"
+    );
+}
+
+#[test]
+fn widths_never_mix_and_conversions_take_numbers() {
+    let tree = TempTree::new();
+    for source in [
+        "x ≔ 1³² ✚ 1\n❧\n",
+        "x ≔ ⟁¹²⁸(\"no\")\n❧\n",
+        "x ≔ 1.5¹²⁸ ⌗ 2.0¹²⁸\n❧\n",
+    ] {
+        let out = bin()
+            .arg("check")
+            .arg(tree.write("bad.obk", source))
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1), "{source}: {out:?}");
+    }
+}
+
+#[test]
+fn an_interface_dispatches_on_its_first_argument_across_modules() {
+    let tree = TempTree::new();
+    tree.write(
+        "shapes.obk",
+        r#"⌬ Show(a) {
+  show: a → ⌘
+}
+Circle ≔ { r: ⟁ }
+⊨ Show(Circle) {
+  λshow(c: Circle): ⌘ → "circle " ✚ ⍕(c.r)
+}
+❧
+"#,
+    );
+    let main = tree.write(
+        "main.obk",
+        r#"⟲ shapes
+⊨ Show(⟁) {
+  λshow(n: ⟁): ⌘ → ⟡ (n ≡ 0) {
+    ◉ → "zero"
+    ⟢ ◎ → show(n ☠︎ 1)
+  }
+}
+λboth(a: t, b: t): ⌘ → show(a) ✚ show(b)
+a ≔ ⌁↑(both(Circle(1), Circle(2)))
+b ≔ ⌁↑(show(300000))
+❧
+"#,
+    );
+    let out = bin().arg("run").arg(main).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "circle 1circle 2\nzero\n∅\n"
+    );
+}
+
+#[test]
+fn interfaces_reject_what_they_cannot_honour() {
+    let tree = TempTree::new();
+    let declare = "⌬ Show(a) {\n  show: a → ⌘\n}\n";
+    let int = "⊨ Show(⟁) {\n  λshow(n: ⟁): ⌘ → \"n\"\n}\n";
+    for (source, expected) in [
+        ("x ≔ show(1)\n", "does not implement"),
+        (
+            "λf(a: t): ⌘ → show(a)\nx ≔ f(\"s\")\n",
+            "does not implement",
+        ),
+        ("⊨ Show(⌘) {\n  λother(s: ⌘): ⌘ → s\n}\n", "has no method"),
+        (
+            "⊨ Show(⌘) {\n  λshow(n: ⟁): ⌘ → \"n\"\n}\n",
+            "expected Int, found String",
+        ),
+        (&format!("{int}{int}"), "already implemented"),
+        (
+            "⊨ Show(Array) {\n  λshow(xs: Array ▷ t): ⌘ → ⍕(xs)\n}\n",
+            "requires something",
+        ),
+        (
+            "x ≔ show(1)\n⊨ Show(⟁) {\n  λshow(n: ⟁): ⌘ → \"n\"\n}\n",
+            "does not implement",
+        ),
+    ] {
+        let file = tree.write("bad.obk", &format!("{declare}{source}❧\n"));
+        let out = bin().arg("check").arg(file).output().unwrap();
+        assert_eq!(out.status.code(), Some(1), "{source}: {out:?}");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(stderr.contains(expected), "{source}: {stderr}");
+    }
+}
+
+#[test]
+fn a_parallel_map_gives_what_a_sequential_one_would() {
+    let tree = TempTree::new();
+    let main = tree.write(
+        "main.obk",
+        r#"Box ≔ { n: ⟁ }
+⌬ Show(a) {
+  show: a → ⌘
+}
+⊨ Show(Box) {
+  λshow(b: Box): ⌘ → "b" ✚ ⍕(b.n)
+}
+table ≔ [10, 20, 30, 40]
+λfib(n: ⟁): ⟁ → ⟡ (n < 2) {
+  ◉ → n
+  ⟢ ◎ → fib(n ☠︎ 1) ✚ fib(n ☠︎ 2)
+}
+λwork(i: ⟁): ⌘ → show(Box(fib(15) ✚ table[i]))
+a ≔ ⌁↑(⍕(⇶(work)([0, 1, 2, 3])))
+b ≔ ⌁↑(⍕(⇶(λ(x) → 100 ÷ x)([1, 0, 2])))
+❧
+"#,
+    );
+    let out = bin().arg("run").arg(main).output().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "[\"b620\", \"b630\", \"b640\", \"b650\"]\n",
+        "{out:?}"
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("DivisionByZero"),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn a_parallel_map_refuses_to_copy_a_mutable_cell() {
+    let tree = TempTree::new();
+    let main = tree.write("main.obk", "c ≔˚ 1\nr ≔ ⇶(λ(x) → c ✚ x)([1, 2])\n❧\n");
+    let out = bin().arg("run").arg(main).output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("mutable cell"),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn a_cell_parameter_reads_and_rebinds_the_callers_cell() {
+    let tree = TempTree::new();
+    let main = tree.write(
+        "main.obk",
+        "total ≔˚ 0
+n ≔˚ 100
+λadd(n: Cell ▷ ⟁, k: ⟁): ∅ → n ⚙︎ n ✚ k
+λfill(c: Cell ▷ ⟁, k: ⟁): ⟁ → ⟡ (k ≡ 0) {
+  ◉ → c
+  ⟢ ◎ → (
+    u ≔ add(˚c, k)
+    fill(˚c, k ☠︎ 1)
+  )
+}
+λshadow(total: ⟁): ⟁ → total
+once ≔ λ(c: Cell ▷ ⟁) → (
+  bump ≔ λ(k) → ˚c ⚙︎ c ✚ k
+  u ≔ bump(1)
+  c
+)
+a ≔ fill(˚total, 4)
+b ≔ once(˚total)
+out ≔ ⌁↑(⍕([a, b, total, shadow(7), n]))
+❧
+",
+    );
+    let out = bin().arg("run").arg(main).output().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "[10, 11, 11, 7, 100]\n∅\n",
+        "{out:?}"
+    );
+}

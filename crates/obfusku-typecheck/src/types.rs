@@ -8,7 +8,9 @@
 use crate::adt::{ARRAY, EXCEPTION};
 use crate::infer::instantiate_core_type;
 use obfusku_core::ast::Literal;
+use std::collections::BTreeSet;
 use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, PoisonError};
 
 /// The identity of a unification variable.
 ///
@@ -24,6 +26,14 @@ pub enum Type {
     Int,
     /// 64-bit float.
     Real,
+    /// 32-bit signed integer (`ADR-033`).
+    Int32,
+    /// 128-bit signed integer.
+    Int128,
+    /// IEEE-754 single.
+    Real32,
+    /// 128-bit exact decimal.
+    Dec128,
     /// Text.
     Str,
     /// Boolean.
@@ -76,7 +86,15 @@ impl Type {
     /// Adds every variable occurring in `self` to `out`.
     pub fn free_vars(&self, out: &mut HashSet<TypeVarId>) {
         match self {
-            Type::Int | Type::Real | Type::Str | Type::Bool | Type::Unit => {}
+            Type::Int
+            | Type::Real
+            | Type::Int32
+            | Type::Int128
+            | Type::Real32
+            | Type::Dec128
+            | Type::Str
+            | Type::Bool
+            | Type::Unit => {}
             Type::Function(parameter, result) => {
                 parameter.free_vars(out);
                 result.free_vars(out);
@@ -106,7 +124,15 @@ impl Type {
                 name.clone(),
                 args.iter().map(|a| a.replace_vars(lookup)).collect(),
             ),
-            Type::Int | Type::Real | Type::Str | Type::Bool | Type::Unit => self.clone(),
+            Type::Int
+            | Type::Real
+            | Type::Int32
+            | Type::Int128
+            | Type::Real32
+            | Type::Dec128
+            | Type::Str
+            | Type::Bool
+            | Type::Unit => self.clone(),
         }
     }
 
@@ -122,6 +148,10 @@ impl Type {
         Some(match self {
             Type::Int => Core::Int,
             Type::Real => Core::Real,
+            Type::Int32 => Core::Int32,
+            Type::Int128 => Core::Int128,
+            Type::Real32 => Core::Real32,
+            Type::Dec128 => Core::Dec128,
             Type::Str => Core::Str,
             Type::Bool => Core::Bool,
             Type::Unit => Core::Unit,
@@ -147,6 +177,10 @@ impl Type {
         match self {
             Type::Int => "Int".to_string(),
             Type::Real => "Real".to_string(),
+            Type::Int32 => "Int32".to_string(),
+            Type::Int128 => "Int128".to_string(),
+            Type::Real32 => "Real32".to_string(),
+            Type::Dec128 => "Decimal128".to_string(),
             Type::Str => "String".to_string(),
             Type::Bool => "Bool".to_string(),
             Type::Unit => "Unit".to_string(),
@@ -204,6 +238,24 @@ pub enum Constraint {
     Ord,
     /// `⍕`, the canonical rendering.
     Show,
+    /// Being one of the six numeric types: the conversions (`ADR-033`).
+    Numeric,
+    /// Having an implementation of the named interface (`ADR-034`).
+    Implements(&'static str),
+}
+
+/// `name` as a `'static` string, so a [`Constraint`] stays `Copy` and means
+/// the same across modules. There are only as many as declared interfaces.
+#[must_use]
+pub fn interface_symbol(name: &str) -> &'static str {
+    static SYMBOLS: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let mut symbols = SYMBOLS.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(known) = symbols.get(name) {
+        return known;
+    }
+    let new: &'static str = Box::leak(name.into());
+    symbols.insert(new);
+    new
 }
 
 impl Constraint {
@@ -214,6 +266,8 @@ impl Constraint {
             Constraint::Eq => "equality",
             Constraint::Ord => "ordering",
             Constraint::Show => "rendering",
+            Constraint::Numeric => "numeric value",
+            Constraint::Implements(name) => name,
         }
     }
 }

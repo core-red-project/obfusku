@@ -13,7 +13,15 @@ use std::collections::HashMap;
 /// dedicated generic-function mechanism.
 pub(crate) fn free_params(ty: &CoreType, out: &mut Vec<String>) {
     match ty {
-        CoreType::Int | CoreType::Real | CoreType::Str | CoreType::Bool | CoreType::Unit => {}
+        CoreType::Int
+        | CoreType::Int32
+        | CoreType::Int128
+        | CoreType::Real32
+        | CoreType::Dec128
+        | CoreType::Real
+        | CoreType::Str
+        | CoreType::Bool
+        | CoreType::Unit => {}
         CoreType::Param(name) => {
             if !out.contains(name) {
                 out.push(name.clone());
@@ -43,6 +51,10 @@ pub(crate) fn check_type_arity(
     match ty {
         CoreType::Int
         | CoreType::Real
+        | CoreType::Int32
+        | CoreType::Int128
+        | CoreType::Real32
+        | CoreType::Dec128
         | CoreType::Str
         | CoreType::Bool
         | CoreType::Unit

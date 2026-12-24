@@ -2,6 +2,7 @@
 
 use super::declaration::TypeDecl;
 use super::expr::Expr;
+use super::interface::{Implementation, Interface};
 use crate::types::Type;
 use obfusku_diagnostics::Span;
 
@@ -38,6 +39,10 @@ pub enum BindingGroup {
     /// direct self-recursion and does **not** collapse to `Let`, whose value
     /// is never in its own scope.
     LetRec(Vec<Binding>),
+    /// Declares an interface, binding its methods (`ADR-034`).
+    Interface(Interface),
+    /// Implements one for a type.
+    Implement(Implementation),
 }
 
 impl BindingGroup {
@@ -47,6 +52,8 @@ impl BindingGroup {
         match self {
             BindingGroup::Let(b) => std::slice::from_ref(b),
             BindingGroup::LetRec(bs) => bs,
+            // Neither binds a name of its own that code can see.
+            BindingGroup::Interface(_) | BindingGroup::Implement(_) => &[],
         }
     }
 

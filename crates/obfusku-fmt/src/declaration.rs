@@ -27,6 +27,41 @@ impl Printer {
                 self.push(' ');
                 self.variant(variant);
             }
+            Declaration::Interface(interface) => {
+                self.indent(level);
+                self.push('⌬');
+                self.push(' ');
+                self.push_str(&interface.name);
+                self.parenthesized(|p| p.push_str(&interface.param));
+                self.push_str(" {\n");
+                for (i, (name, ty, _)) in interface.methods.iter().enumerate() {
+                    if i > 0 {
+                        self.push_str(FIELD_SEPARATOR.trim_end());
+                        self.push('\n');
+                    }
+                    self.indent(level + 1);
+                    self.push_str(name);
+                    self.push_str(": ");
+                    self.type_ref(ty);
+                }
+                self.push('\n');
+                self.indent(level);
+                self.push('}');
+            }
+            Declaration::Implement(implementation) => {
+                self.indent(level);
+                self.push('⊨');
+                self.push(' ');
+                self.push_str(&implementation.interface);
+                self.parenthesized(|p| p.type_ref(&implementation.target));
+                self.push_str(" {\n");
+                for method in &implementation.methods {
+                    self.nested(|p| p.function_declaration(method, level + 1));
+                    self.push('\n');
+                }
+                self.indent(level);
+                self.push('}');
+            }
         }
     }
 

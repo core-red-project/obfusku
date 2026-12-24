@@ -21,7 +21,7 @@
 ## Execution & Runtime
 
 - **Trampoline TCO**: A constant-stack execution runtime strategy where tail-recursive function applications yield thunks rather than consuming call frames, allowing unbounded recursion without stack overflow.
-- **Lexical Environment (`Env`)**: Scoped frame trees mapping identifiers to evaluated values and garbage-collected cell references with uniform lexical capture.
+- **Frame**: The registers of one function activation on the virtual machine's stack; a closure copies the outer values it uses.
 - **Mutable Cell (`≔˚`)**: An explicitly designated mutable memory location governed by `Cell<T>` invariance, separating mutable references from immutable bindings.
 - **Rebind (`⚙︎`)**: The in-place mutation operator modifying the contents of a mutable cell within lexical scope.
 - **Dynamic-Extent Exception**: Stack-unwinding error mechanism built around the open `Exception` sum type, raised via `☄` and caught via `☊`.

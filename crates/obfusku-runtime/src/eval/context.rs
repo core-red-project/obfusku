@@ -33,68 +33,50 @@ thread_local! {
     static RAISE_TRACE: RefCell<Vec<TraceFrame>> = const { RefCell::new(Vec::new()) };
     /// The active context while a native runs, so a callback continues the
     /// same depth count and call trace.
-    static PARKED: RefCell<Option<Ctx>> = const { RefCell::new(None) };
+    static IS_RECORDING: Cell<bool> = const { Cell::new(false) };
+    static OUTER: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
 }
 
 /// The state of one evaluation, threaded explicitly through the evaluator.
-#[derive(Default)]
-pub(super) struct Ctx {
-    /// Nested evaluation frames so far.
-    pub(super) depth: usize,
-    /// The recursion cap, fixed when the evaluation started.
-    pub(super) limit: usize,
-    /// Live function activations, outermost first.
-    pub(super) calls: Vec<TraceFrame>,
-    /// The raise in flight already has its trace recorded.
-    pub(super) is_captured: bool,
-}
-
-impl Ctx {
-    fn fresh() -> Ctx {
-        Ctx {
-            limit: LIMIT.with(Cell::get),
-            ..Ctx::default()
-        }
-    }
-
-    /// The context to evaluate with: the one a native parked if this is a
-    /// callback from inside it, otherwise a fresh one.
-    pub(super) fn acquire() -> Ctx {
-        PARKED
-            .with(|p| p.borrow_mut().take())
-            .unwrap_or_else(Ctx::fresh)
-    }
-
-    /// Parks the context for the next entry, or for a native about to run.
-    pub(super) fn release(self) {
-        PARKED.with(|p| *p.borrow_mut() = Some(self));
-    }
-
-    /// Records the call trace of the raise now propagating, once.
-    ///
-    /// The raise unwinds through every enclosing frame, each of which would
-    /// try to capture; only the innermost (first) sees the full stack.
-    pub(super) fn capture(&mut self) {
-        if self.is_captured {
-            return;
-        }
-        self.is_captured = true;
-        let from = self.calls.len().saturating_sub(TRACE_DEPTH);
-        RAISE_TRACE.with(|t| {
-            let mut t = t.borrow_mut();
+/// The innermost live frames of `frames`, which come innermost first.
+///
+/// Each nested loop adds its own as the raise leaves it, until one catches.
+pub(crate) fn record_trace(frames: impl Iterator<Item = TraceFrame>) {
+    RAISE_TRACE.with(|t| {
+        let mut t = t.borrow_mut();
+        if !IS_RECORDING.with(|r| r.replace(true)) {
             t.clear();
-            t.extend(self.calls[from..].iter().rev().cloned());
-        });
-    }
+        }
+        let room = TRACE_DEPTH.saturating_sub(t.len());
+        t.extend(frames.take(room));
+    });
 }
 
-/// Remembers where the most recent raise happened.
-pub(super) fn mark_raise(span: Span) {
+/// Ends the trace of the last raise: it was caught, or a new run begins.
+pub(crate) fn end_trace() {
+    IS_RECORDING.with(|r| r.set(false));
+}
+
+pub(crate) fn limit() -> usize {
+    LIMIT.with(Cell::get)
+}
+
+/// Frames held by the loops around the running native, and how deeply
+/// natives are nested.
+pub(crate) fn outer() -> (usize, usize) {
+    OUTER.with(Cell::get)
+}
+
+pub(crate) fn set_outer(value: (usize, usize)) {
+    OUTER.with(|o| o.set(value));
+}
+
+pub(crate) fn mark_raise(span: Span) {
     RAISE_SPAN.with(|s| s.set(Some(span)));
 }
 
 /// The location of the most recent raise, clearing it.
-pub(super) fn take_raise_span() -> Option<Span> {
+pub(crate) fn take_raise_span() -> Option<Span> {
     RAISE_SPAN.with(Cell::take)
 }
 
@@ -125,49 +107,31 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_fresh_context_takes_the_threads_limit() {
-        set_recursion_limit(77);
-        let cx = Ctx::acquire();
-        assert_eq!(cx.limit, 77);
-        set_recursion_limit(usize::MAX);
-    }
-
-    #[test]
-    fn a_released_context_is_the_next_one_acquired() {
-        let mut cx = Ctx::acquire();
-        cx.depth = 5;
-        cx.release();
-        assert_eq!(Ctx::acquire().depth, 5);
-    }
-
-    #[test]
-    fn capture_keeps_the_innermost_frames_first_and_only_once() {
-        let mut cx = Ctx {
-            calls: vec![frame("outer"), frame("inner")],
-            ..Ctx::default()
-        };
-        cx.capture();
-        cx.calls.push(frame("later"));
-        cx.capture();
-        let names: Vec<_> = take_trace()
+    fn names() -> Vec<String> {
+        take_trace()
             .iter()
             .map(|f| f.function.to_string())
-            .collect();
-        assert_eq!(names, ["inner", "outer"]);
-        assert!(take_trace().is_empty(), "taking clears the trace");
+            .collect()
     }
 
     #[test]
-    fn capture_is_bounded_to_the_innermost_frames() {
-        let mut cx = Ctx {
-            calls: (0..100).map(|i| frame(&i.to_string())).collect(),
-            ..Ctx::default()
-        };
-        cx.capture();
-        let trace = take_trace();
+    fn nested_loops_extend_one_trace_until_it_ends() {
+        end_trace();
+        record_trace([frame("inner")].into_iter());
+        record_trace([frame("outer")].into_iter());
+        assert_eq!(names(), ["inner", "outer"]);
+        end_trace();
+        record_trace([frame("next")].into_iter());
+        assert_eq!(names(), ["next"]);
+    }
+
+    #[test]
+    fn a_trace_is_bounded_to_the_innermost_frames() {
+        end_trace();
+        record_trace((0..100).map(|i| frame(&i.to_string())));
+        let trace = names();
         assert_eq!(trace.len(), TRACE_DEPTH);
-        assert_eq!(&*trace[0].function, "99");
+        assert_eq!(trace[0], "0");
     }
 
     #[test]

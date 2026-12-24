@@ -15,6 +15,11 @@ pub fn literal_value(lit: &Literal) -> Value {
     match lit {
         Literal::Int(v) => Value::Int(*v),
         Literal::Real(v) => Value::Real(*v),
+        Literal::Int32(v) => Value::Int32(*v),
+        Literal::Int128(v) => Value::Int128(Rc::new(*v)),
+        Literal::Real32(v) => Value::Real32(*v),
+        // The lexer accepted the digits with the same parser.
+        Literal::Dec128(v) => Value::Dec128(Rc::new(v.parse().unwrap_or_default())),
         Literal::Str(v) => Value::Str(Text::from(v.as_str())),
         Literal::Bool(v) => Value::Bool(*v),
         Literal::Unit => Value::Unit,

@@ -1,5 +1,6 @@
 //! [`PVec`]: the persistent vector behind `Value::Array` (`ADR-025`).
 
+use crate::cycles::Handle;
 use crate::value::Value;
 use std::rc::Rc;
 
@@ -13,7 +14,7 @@ const MASK: usize = WIDTH - 1;
 /// A trie node. Interior nodes hold up to 32 children; leaves hold up to 32
 /// elements. Both are immutable once built and shared through `Rc`.
 #[derive(Debug)]
-enum Node {
+pub(crate) enum Node {
     Branch(Vec<Rc<Node>>),
     Leaf(Vec<Value>),
 }
@@ -38,6 +39,29 @@ pub struct Repr {
     shift: usize,
     root: Rc<Node>,
     tail: Rc<Vec<Value>>,
+}
+
+impl PVec {
+    /// The allocation a clone of this vector shares.
+    pub(crate) fn shared(&self) -> Rc<Repr> {
+        self.0.clone()
+    }
+}
+
+impl Repr {
+    pub(crate) fn edges(&self, out: &mut Vec<Handle>) {
+        out.push(Handle::Trie(self.root.clone()));
+        out.push(Handle::Leaves(self.tail.clone()));
+    }
+}
+
+impl Node {
+    pub(crate) fn edges(&self, out: &mut Vec<Handle>) {
+        match self {
+            Node::Branch(children) => out.extend(children.iter().cloned().map(Handle::Trie)),
+            Node::Leaf(values) => out.extend(values.iter().filter_map(Handle::of)),
+        }
+    }
 }
 
 impl std::ops::Deref for PVec {

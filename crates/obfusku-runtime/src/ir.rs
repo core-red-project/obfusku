@@ -5,7 +5,7 @@
 //! identifier strings on every variable read and every match. Instead each
 //! top-level binding is compiled once into [`Node`]s where
 //!
-//! - a variable is a frame slot or a captured position ([`Env`](crate::env::Env)),
+//! - a variable is a frame slot or a captured position,
 //! - a top-level name is a shared [`GlobalCell`],
 //! - a constructor tag is an interned `Rc<str>`.
 //!

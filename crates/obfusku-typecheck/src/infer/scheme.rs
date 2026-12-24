@@ -93,7 +93,7 @@ impl Checker {
 
     /// Splits the outstanding obligations: those reducing to a constraint on
     /// one of `vars` are returned, the rest are put back.
-    fn constraints_on(&mut self, vars: &[TypeVarId]) -> Vec<(TypeVarId, Constraint)> {
+    pub(crate) fn constraints_on(&mut self, vars: &[TypeVarId]) -> Vec<(TypeVarId, Constraint)> {
         let mut constraints: Vec<(TypeVarId, Constraint)> = Vec::new();
         for obligation in std::mem::take(&mut self.obligations) {
             let mut residual = Vec::new();

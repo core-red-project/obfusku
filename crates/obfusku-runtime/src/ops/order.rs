@@ -34,16 +34,25 @@ enum Task {
     Settle(Ordering),
 }
 
+/// `NaN` sorts after every number, and equal to itself.
+fn cmp_float(x: f64, y: f64) -> Ordering {
+    match (x.is_nan(), y.is_nan()) {
+        (true, true) => Ordering::Equal,
+        (true, false) => Ordering::Greater,
+        (false, true) => Ordering::Less,
+        (false, false) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),
+    }
+}
+
 /// Orders two values as far as possible without their compound children.
 fn cmp_heads(a: &Value, b: &Value, rest: &mut Vec<Task>) -> Ordering {
     match (a, b) {
         (Value::Int(x), Value::Int(y)) => x.cmp(y),
-        (Value::Real(x), Value::Real(y)) => match (x.is_nan(), y.is_nan()) {
-            (true, true) => Ordering::Equal,
-            (true, false) => Ordering::Greater,
-            (false, true) => Ordering::Less,
-            (false, false) => x.partial_cmp(y).unwrap_or(Ordering::Equal),
-        },
+        (Value::Real(x), Value::Real(y)) => cmp_float(*x, *y),
+        (Value::Real32(x), Value::Real32(y)) => cmp_float(f64::from(*x), f64::from(*y)),
+        (Value::Int32(x), Value::Int32(y)) => x.cmp(y),
+        (Value::Int128(x), Value::Int128(y)) => x.cmp(y),
+        (Value::Dec128(x), Value::Dec128(y)) => x.cmp(y),
         (Value::Str(x), Value::Str(y)) => x.as_bytes().cmp(y.as_bytes()),
         (Value::Bool(x), Value::Bool(y)) => x.cmp(y),
         (Value::Unit, Value::Unit) => Ordering::Equal,
@@ -118,6 +127,7 @@ fn cmp_seq<'a>(
 pub fn cmp_operator(a: &Value, b: &Value) -> Option<Ordering> {
     match (a, b) {
         (Value::Real(x), Value::Real(y)) => x.partial_cmp(y),
+        (Value::Real32(x), Value::Real32(y)) => x.partial_cmp(y),
         _ => Some(cmp_total(a, b)),
     }
 }

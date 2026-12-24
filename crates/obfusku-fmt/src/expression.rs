@@ -22,6 +22,7 @@ impl Printer {
         match e {
             Expression::Int(value, _) => self.int(*value),
             Expression::Real(value, _) => self.real(*value),
+            Expression::Sized(value, _) => self.sized(value),
             Expression::Str(value, _) => self.string_literal(value),
             Expression::Bool(value, _) => self.push(if *value { TRUE } else { FALSE }),
             Expression::Unit(_) => self.push(UNIT),

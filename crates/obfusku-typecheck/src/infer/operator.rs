@@ -35,13 +35,28 @@ struct Domain {
 }
 
 const NUMERIC: Domain = Domain {
-    types: &[|| Type::Int, || Type::Real],
-    wording: "Int or Real",
+    types: &[
+        || Type::Int,
+        || Type::Real,
+        || Type::Int32,
+        || Type::Int128,
+        || Type::Real32,
+        || Type::Dec128,
+    ],
+    wording: "a numeric type",
 };
 
 const ADDABLE: Domain = Domain {
-    types: &[|| Type::Int, || Type::Real, || Type::Str],
-    wording: "Int, Real, or Str",
+    types: &[
+        || Type::Int,
+        || Type::Real,
+        || Type::Str,
+        || Type::Int32,
+        || Type::Int128,
+        || Type::Real32,
+        || Type::Dec128,
+    ],
+    wording: "a numeric type or Str",
 };
 
 impl Checker {
@@ -59,7 +74,18 @@ impl Checker {
             OpClass::Ordering => self.relation(lhs_ty, rhs, Constraint::Ord, span, env),
             OpClass::Logical => self.both_operands(&Type::Bool, &lhs_ty, rhs, span, env),
             OpClass::Arithmetic => match op {
-                BinOp::Mod => self.both_operands(&Type::Int, &lhs_ty, rhs, span, env),
+                // `⌗` takes the width of whichever operand is known; with
+                // neither, `Int`.
+                BinOp::Mod => {
+                    let rhs_ty = self.infer(rhs, env)?;
+                    let width = match self.known(&lhs_ty, &rhs_ty) {
+                        wide @ (Type::Int32 | Type::Int128) => wide,
+                        _ => Type::Int,
+                    };
+                    self.expect_same(&width, &lhs_ty, span)?;
+                    self.expect_same(&width, &rhs_ty, span)?;
+                    Ok(width)
+                }
                 BinOp::Add => self.arithmetic(op, &ADDABLE, &lhs_ty, rhs, span, env),
                 _ => self.arithmetic(op, &NUMERIC, &lhs_ty, rhs, span, env),
             },
@@ -115,7 +141,15 @@ impl Checker {
         Ok(expected.clone())
     }
 
-    /// The left operand picks the type from `domain`; the right must match.
+    /// The left operand's type, or the right one's while the left is unknown.
+    fn known(&self, lhs_ty: &Type, rhs_ty: &Type) -> Type {
+        match self.resolve(lhs_ty) {
+            Type::Var(_) => self.resolve(rhs_ty),
+            known => known,
+        }
+    }
+
+    /// Either operand picks the type from `domain`; the other must match.
     fn arithmetic(
         &mut self,
         op: BinOp,
@@ -125,8 +159,10 @@ impl Checker {
         span: Span,
         env: &TypeEnv,
     ) -> Infer<Type> {
-        let candidate = self.operand_in(lhs_ty, glyph(op), domain, span)?;
         let rhs_ty = self.infer(rhs, env)?;
+        let known = self.known(lhs_ty, &rhs_ty);
+        let candidate = self.operand_in(&known, glyph(op), domain, span)?;
+        self.expect_same(&candidate, lhs_ty, span)?;
         self.expect_same(&candidate, &rhs_ty, span)?;
         Ok(candidate)
     }
@@ -190,6 +226,14 @@ mod tests {
     }
 
     #[test]
+    fn a_known_right_operand_types_an_unknown_left_one() {
+        let add = |op| lambda("x", binary(op, var("x"), int(1)));
+        let int_to_int = Type::function(Type::Int, Type::Int);
+        assert_eq!(infer(&add(BinOp::Add)), Ok(int_to_int.clone()));
+        assert_eq!(infer(&add(BinOp::Mod)), Ok(int_to_int));
+    }
+
+    #[test]
     fn mixing_int_and_real_is_not_coerced() {
         assert!(infer(&binary(BinOp::Add, int(1), real(2.0))).is_err());
     }
@@ -197,14 +241,14 @@ mod tests {
     #[test]
     fn addition_names_the_domain_when_the_operand_is_outside_it() {
         let error = infer(&binary(BinOp::Add, boolean(true), boolean(false))).expect_err("bool");
-        assert!(error.contains("'✚' is only defined for Int, Real, or Str"));
+        assert!(error.contains("'✚' is only defined for a numeric type or Str"));
         assert!(error.ends_with("found Bool"));
     }
 
     #[test]
     fn subtraction_rejects_strings() {
         let error = infer(&binary(BinOp::Sub, string("a"), string("b"))).expect_err("str");
-        assert!(error.contains("'☠︎' is only defined for Int or Real"));
+        assert!(error.contains("'☠︎' is only defined for a numeric type"));
     }
 
     #[test]

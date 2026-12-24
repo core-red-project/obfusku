@@ -15,6 +15,9 @@ pub struct TypedModule {
     pub bindings: Vec<TypedBinding>,
     /// Non-fatal findings, currently unreachable `Match` arms.
     pub warnings: Vec<Diagnostic>,
+    /// Interfaces and implementations in scope, as entries an importer puts
+    /// back into its prelude (`ADR-034`).
+    pub facts: crate::Prelude,
 }
 
 /// A checked top-level binding.

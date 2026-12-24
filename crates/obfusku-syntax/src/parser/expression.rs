@@ -210,7 +210,15 @@ impl Parser<'_> {
             )),
             TokenKind::Int(v) => Ok(self.atom(Expression::Int(v, span))),
             TokenKind::Real(v) => Ok(self.atom(Expression::Real(v, span))),
+            TokenKind::Sized(v) => Ok(self.atom(Expression::Sized(v, span))),
             TokenKind::Str(v) => Ok(self.atom(Expression::Str(v, span))),
+            // A type glyph in expression position is the conversion to it.
+            TokenKind::TyInt => self.parse_name("⟁".into(), span),
+            TokenKind::TyInt32 => self.parse_name("⟁³²".into(), span),
+            TokenKind::TyInt128 => self.parse_name("⟁¹²⁸".into(), span),
+            TokenKind::TyReal => self.parse_name("⧆".into(), span),
+            TokenKind::TyReal32 => self.parse_name("⧆³²".into(), span),
+            TokenKind::TyDec128 => self.parse_name("⧆¹²⁸".into(), span),
             TokenKind::Bool(v) => Ok(self.atom(Expression::Bool(v, span))),
             // `∅` in expression position is the one Unit value; a type
             // position never reaches `parse_primary`.

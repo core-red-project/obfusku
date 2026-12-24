@@ -414,6 +414,7 @@ specifies for `Array`, `Optional`, and any user-defined generic type,
 nothing new. This is required for §12's explicit reference-taking form to
 make sense at all: passing a cell as a value (to a function, into a data
 structure) only means something if `Cell` is nameable in a signature.
+It is written `Cell ▷ T`, and `Cell` cannot be declared as a user type.
 
 Typing rules: `MutCell : T → Cell<T>`; `MutRead : Cell<T> → T`;
 `MutRebind : Cell<T> → T → Unit` (the new value must match the cell's
@@ -1183,6 +1184,12 @@ has generated equality, lexicographic ordering and rendering, so it can
 be a `Map`/`Set` key. Its operations are listed in `ADR-027`; element
 values are `Int` in `0..=255`, and any other value raises
 `InvalidOperation`.
+
+## 20.5 Sized numbers
+
+`ADR-033` adds `Int32`, `Int128`, `Real32` and `Decimal128` beside `Int` and
+`Real`. §20.2 extends to them unchanged: no coercion, `⌗` for integer types
+only, checked integer and decimal arithmetic, IEEE-754 for both floats.
 
 ---
 

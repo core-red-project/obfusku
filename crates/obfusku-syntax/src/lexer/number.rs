@@ -2,6 +2,7 @@
 
 use super::Lexer;
 use super::token::{Token, TokenKind};
+use obfusku_core::ast::Literal;
 use obfusku_diagnostics::Diagnostic;
 
 impl Lexer<'_> {
@@ -49,10 +50,17 @@ impl Lexer<'_> {
                         .chars()
                         .filter(|c| *c != '_')
                         .collect();
-                    let value = i64::from_str_radix(&digits, radix)
-                        .map_err(|_| self.error(start, "integer literal out of range"))?;
+                    let width = self.scan_width(&mut end);
+                    let kind = match width {
+                        Some(32) => i32::from_str_radix(&digits, radix)
+                            .map(|v| TokenKind::Sized(Literal::Int32(v))),
+                        Some(_) => i128::from_str_radix(&digits, radix)
+                            .map(|v| TokenKind::Sized(Literal::Int128(v))),
+                        None => i64::from_str_radix(&digits, radix).map(TokenKind::Int),
+                    }
+                    .map_err(|_| self.error(start, "integer literal out of range"))?;
                     return Ok(Token {
-                        kind: TokenKind::Int(value),
+                        kind,
                         span: self.span(start, end),
                     });
                 }
@@ -94,6 +102,14 @@ impl Lexer<'_> {
             .chars()
             .filter(|c| *c != '_')
             .collect();
+        let exponent = text.contains(['e', 'E']);
+        if let Some(width) = self.scan_width(&mut end) {
+            let kind = TokenKind::Sized(self.sized(start, &text, width, is_real, exponent)?);
+            return Ok(Token {
+                kind,
+                span: self.span(start, end),
+            });
+        }
         if is_real {
             let value: f64 = text
                 .parse()
@@ -117,6 +133,54 @@ impl Lexer<'_> {
                 span: self.span(start, end),
             })
         }
+    }
+}
+
+impl Lexer<'_> {
+    /// Consumes a `³²` or `¹²⁸` suffix, moving `end` past it.
+    pub(super) fn scan_width(&mut self, end: &mut usize) -> Option<u32> {
+        for (suffix, width) in [("³²", 32), ("¹²⁸", 128)] {
+            let mut ahead = self.chars.clone();
+            if suffix
+                .chars()
+                .all(|want| ahead.next().is_some_and(|(_, c)| c == want))
+            {
+                self.chars = ahead;
+                *end += suffix.len();
+                return Some(width);
+            }
+        }
+        None
+    }
+
+    /// The value of a suffixed decimal literal. A fractional part or exponent
+    /// chooses the float types.
+    fn sized(
+        &self,
+        start: usize,
+        text: &str,
+        width: u32,
+        is_real: bool,
+        exponent: bool,
+    ) -> Result<Literal, Diagnostic> {
+        let range = || self.error(start, "numeric literal out of range");
+        Ok(match (is_real, width) {
+            (false, 32) => Literal::Int32(text.parse().map_err(|_| range())?),
+            (false, _) => Literal::Int128(text.parse().map_err(|_| range())?),
+            (true, 32) => Literal::Real32(
+                text.parse()
+                    .ok()
+                    .filter(|v: &f32| v.is_finite())
+                    .ok_or_else(range)?,
+            ),
+            (true, _) if exponent => {
+                return Err(self.error(start, "a ¹²⁸ decimal literal takes no exponent"));
+            }
+            (true, _) => {
+                rust_decimal::Decimal::from_str_exact(text).map_err(|_| range())?;
+                Literal::Dec128(text.to_string())
+            }
+        })
     }
 }
 

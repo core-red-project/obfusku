@@ -2,8 +2,8 @@
 
 use super::{PResult, Parser, starts_uppercase};
 use crate::ast::{
-    Declaration, FnParameter, FunctionDeclaration, ImportDeclaration, Module, TypeDeclaration,
-    ValueDeclaration, VariantDecl,
+    Declaration, FnParameter, FunctionDeclaration, ImplementDeclaration, ImportDeclaration,
+    InterfaceDeclaration, Module, TypeDeclaration, ValueDeclaration, VariantDecl,
 };
 use crate::lexer::TokenKind;
 use obfusku_diagnostics::Span;
@@ -25,6 +25,56 @@ impl Parser<'_> {
         }
     }
 
+    /// `"⌬" Tag "(" name ")" "{" Signature ("⟢" Signature)* "}"`.
+    fn parse_interface_declaration(&mut self) -> PResult<Declaration> {
+        let start = self.advance().span;
+        let (name, _) = self.ident("an interface name")?;
+        self.expect(&TokenKind::LParen, "'('")?;
+        let (param, _) = self.ident("the interface's type variable")?;
+        self.expect(&TokenKind::RParen, "')'")?;
+        self.expect(&TokenKind::LBrace, "'{'")?;
+        let mut methods = Vec::new();
+        loop {
+            let (method, at) = self.ident("a method name")?;
+            self.expect(&TokenKind::Colon, "':' and the method's type")?;
+            let ty = self.parse_type_ref()?;
+            let span = at.merge(ty.span());
+            methods.push((method, ty, span));
+            if !self.eat(&TokenKind::ArmSep) {
+                break;
+            }
+        }
+        let end = self.expect(&TokenKind::RBrace, "'}'")?;
+        Ok(Declaration::Interface(InterfaceDeclaration {
+            name,
+            param,
+            methods,
+            span: start.merge(end),
+        }))
+    }
+
+    /// `"⊨" Tag "(" Target ")" "{" (FunctionDeclaration "⟢"?)+ "}"`.
+    fn parse_implement_declaration(&mut self) -> PResult<Declaration> {
+        let start = self.advance().span;
+        let (interface, _) = self.ident("an interface name")?;
+        self.expect(&TokenKind::LParen, "'('")?;
+        let target = self.parse_type_ref()?;
+        self.expect(&TokenKind::RParen, "')'")?;
+        self.expect(&TokenKind::LBrace, "'{'")?;
+        let mut methods = Vec::new();
+        while matches!(self.peek(), TokenKind::Lambda) {
+            methods.push(self.parse_function_declaration()?);
+            self.eat(&TokenKind::ArmSep);
+        }
+        let end = self.expect(&TokenKind::RBrace, "'λ' or '}'")?;
+        Ok(Declaration::Implement(ImplementDeclaration {
+            interface,
+            target,
+            methods,
+            span: start.merge(end),
+        }))
+    }
+
     fn parse_declaration(&mut self) -> PResult<Declaration> {
         // §8.2: a declaration-position `λ` is always a FunctionDeclaration.
         if matches!(self.peek(), TokenKind::Lambda) {
@@ -39,6 +89,13 @@ impl Parser<'_> {
         // `ExceptionDeclaration ::= "☈" Variant` (`ADR-026`).
         if self.eat(&TokenKind::ExceptionDecl) {
             return Ok(Declaration::Exception(self.parse_variant()?));
+        }
+
+        if matches!(self.peek(), TokenKind::InterfaceDecl) {
+            return self.parse_interface_declaration();
+        }
+        if matches!(self.peek(), TokenKind::ImplementDecl) {
+            return self.parse_implement_declaration();
         }
 
         let (name, name_span) =

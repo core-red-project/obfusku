@@ -145,6 +145,18 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
 
     // ── Array ──────────────────────────────────────────────────────────
     r.add(
+        "⇶",
+        &[0, 1],
+        &[],
+        func(
+            func(t.clone(), u.clone()),
+            func(array_of(t.clone()), array_of(u.clone())),
+        ),
+        2,
+        Rc::new(|a| obfusku_runtime::parallel_map(&a[0], &array_arg("⇶", &a[1])?)),
+    );
+
+    r.add(
         "#",
         &[0],
         &[],

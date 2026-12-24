@@ -1,6 +1,5 @@
 //! Running a whole module: the crate's entry points.
 
-use crate::env::Env;
 use crate::eval::{self, TraceFrame};
 use crate::ir::{Compiler, GlobalCell, Globals};
 use crate::value::Value;
@@ -70,7 +69,7 @@ pub fn closure_from_core(param: &str, body: &Expr) -> Value {
         span: body.span(),
     };
     let node = Compiler::new(&mut globals).expr(&lambda, None);
-    eval::eval(&node, &Env::root()).unwrap_or(Value::Unit)
+    eval::eval(&node).unwrap_or(Value::Unit)
 }
 
 fn fault(diagnostic: Diagnostic) -> Fault {
@@ -81,9 +80,9 @@ fn fault(diagnostic: Diagnostic) -> Fault {
 }
 
 /// Compiles and evaluates one binding against `globals`.
-fn evaluate_binding(globals: &mut Globals, root: &Env, binding: &Binding) -> Result<Value, Fault> {
+fn evaluate_binding(globals: &mut Globals, binding: &Binding) -> Result<Value, Fault> {
     let node = Compiler::new(globals).expr(&binding.value, Some(&binding.name));
-    eval::eval_top(&node, root, binding.span).map_err(fault)
+    eval::eval_top(&node, binding.span).map_err(fault)
 }
 
 /// Runs the module's binding groups in order.
@@ -103,14 +102,13 @@ fn run_module(
         let cell = GlobalCell::new(&name, Some(value));
         globals.insert(name, cell);
     }
-    let root = Env::root();
     let mut last = Value::Unit;
     let mut all = Vec::new();
 
     for group in &module.bindings {
         match group {
             BindingGroup::Let(binding) => {
-                let value = evaluate_binding(&mut globals, &root, binding)?;
+                let value = evaluate_binding(&mut globals, binding)?;
                 globals.insert(
                     binding.name.clone(),
                     GlobalCell::new(&binding.name, Some(value.clone())),
@@ -118,17 +116,48 @@ fn run_module(
                 last = value.clone();
                 all.push((binding.name.clone(), binding.is_exported, value));
             }
+            BindingGroup::Interface(interface) => {
+                for signature in &interface.methods {
+                    let value = eval::method(&signature.name);
+                    let cell = GlobalCell::new(&signature.name, Some(value.clone()));
+                    globals.insert(signature.name.clone(), cell);
+                    all.push((signature.name.clone(), true, value));
+                }
+            }
+            BindingGroup::Implement(implementation) => {
+                let Some(key) = implementation.target.key() else {
+                    continue;
+                };
+                for binding in &implementation.methods {
+                    let value = evaluate_binding(&mut globals, binding)?;
+                    let Some(cell) = globals.get(&binding.name) else {
+                        continue;
+                    };
+                    if let Some(method) = &*cell.value.borrow() {
+                        eval::implement(method, key, value);
+                    }
+                }
+            }
             BindingGroup::LetRec(members) => {
                 let cells: Vec<_> = members
                     .iter()
                     .map(|b| {
                         let cell = GlobalCell::new(&b.name, None);
+                        let mut arity = 0;
+                        let mut value = &b.value;
+                        while let Expr::Lambda { body, .. } = value {
+                            arity += 1;
+                            value = body;
+                        }
+                        if arity > 0 {
+                            cell.declare_arity(arity);
+                        }
                         globals.insert(b.name.clone(), Rc::clone(&cell));
                         cell
                     })
                     .collect();
                 for (binding, cell) in members.iter().zip(cells) {
-                    let value = evaluate_binding(&mut globals, &root, binding)?;
+                    let value = evaluate_binding(&mut globals, binding)?;
                     *cell.value.borrow_mut() = Some(value.clone());
                     last = value.clone();
                     all.push((binding.name.clone(), binding.is_exported, value));

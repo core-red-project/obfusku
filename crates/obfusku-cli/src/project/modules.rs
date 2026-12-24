@@ -6,7 +6,7 @@
 //! and evaluated. Only exported (`⟳`) bindings are provided to the importer.
 
 use super::deps::{AUXILIARY_DIRS, Packages};
-use super::search::{ModuleSearch, find_module_skipping};
+use super::search::{ModuleIndex, ModuleSearch};
 use crate::project::exports::{export_types, export_values};
 use crate::report::host_error::host_error;
 use obfusku_diagnostics::{Diagnostic, SourceMap, Span};
@@ -32,9 +32,9 @@ pub enum ModuleSource<'a> {
 impl ModuleSource<'_> {
     /// `skip` names directories that are not searched (hidden ones never
     /// are): a dependency's tests and examples.
-    fn find(self, root: &Path, name: &str, skip: &[&str]) -> ModuleSearch {
+    fn find(self, index: &ModuleIndex, root: &Path, name: &str, skip: &[&str]) -> ModuleSearch {
         match self {
-            ModuleSource::Disk => find_module_skipping(root, name, skip),
+            ModuleSource::Disk => index.find(root, name, skip),
             ModuleSource::Memory(files) => {
                 let visible = |p: &Path| {
                     p.strip_prefix(root).is_ok_and(|rel| {
@@ -92,6 +92,8 @@ pub struct Ambient {
     /// Imports are type-checked but not evaluated: checking a Project must
     /// not run its code.
     pub is_check_only: bool,
+    /// The module trees already walked.
+    pub index: std::rc::Rc<ModuleIndex>,
 }
 
 /// What imports may shadow, and the one place that rule lives.
@@ -182,14 +184,15 @@ fn search_packages(
     root: &Path,
     name: &str,
     packages: &Packages,
+    index: &ModuleIndex,
 ) -> (ModuleSearch, PathBuf) {
-    match sources.find(root, name, &[]) {
+    match sources.find(index, root, name, &[]) {
         ModuleSearch::NotFound => {}
         found => return (found, root.to_path_buf()),
     }
     let mut hits: Vec<(PathBuf, PathBuf)> = Vec::new();
     for dep_root in packages.dependency_roots(root) {
-        match sources.find(dep_root, name, &AUXILIARY_DIRS) {
+        match sources.find(index, dep_root, name, &AUXILIARY_DIRS) {
             ModuleSearch::Found(path) => hits.push((path, dep_root.clone())),
             ModuleSearch::Ambiguous(paths) => {
                 return (ModuleSearch::Ambiguous(paths), dep_root.clone());
@@ -246,6 +249,7 @@ pub fn resolve_imports(
             project_root,
             &import.module_name,
             &ambient.packages,
+            &ambient.index,
         );
         let imported_path = match found {
             ModuleSearch::Found(path) => path,
@@ -269,7 +273,13 @@ pub fn resolve_imports(
         ) {
             Ok(resolved) => {
                 for (name, scheme) in &resolved.types {
-                    if types.contains_key(name) {
+                    if let Some(known) = types.get(name) {
+                        // Declarations arrive once per path that leads to
+                        // them; only two different implementations clash.
+                        if name.starts_with('⌬') || (name.starts_with('⊨') && known.ty == scheme.ty)
+                        {
+                            continue;
+                        }
                         errors.push(collision_error(name, import.span));
                         continue;
                     }
@@ -411,10 +421,12 @@ mod tests {
     fn an_in_memory_module_is_found_by_stem_under_the_root() {
         let files = memory(&["/r/main.obk", "/r/lib/util.obk"]);
         let src = ModuleSource::Memory(&files);
-        assert!(matches!(src.find(Path::new("/r"), "util", &[]),
-            ModuleSearch::Found(p) if p == Path::new("/r/lib/util.obk")));
+        assert!(
+            matches!(src.find(&ModuleIndex::default(), Path::new("/r"), "util", &[]),
+            ModuleSearch::Found(p) if p == Path::new("/r/lib/util.obk"))
+        );
         assert!(matches!(
-            src.find(Path::new("/r"), "nope", &[]),
+            src.find(&ModuleIndex::default(), Path::new("/r"), "nope", &[]),
             ModuleSearch::NotFound
         ));
     }
@@ -424,11 +436,11 @@ mod tests {
         let files = memory(&["/r/.deps/0/m.obk", "/r/tests/t.obk"]);
         let src = ModuleSource::Memory(&files);
         assert!(matches!(
-            src.find(Path::new("/r"), "m", &[]),
+            src.find(&ModuleIndex::default(), Path::new("/r"), "m", &[]),
             ModuleSearch::NotFound
         ));
         assert!(matches!(
-            src.find(Path::new("/r"), "t", &["tests"]),
+            src.find(&ModuleIndex::default(), Path::new("/r"), "t", &["tests"]),
             ModuleSearch::NotFound
         ));
     }
@@ -437,7 +449,7 @@ mod tests {
     fn in_memory_ambiguity_is_reported_in_sorted_order() {
         let files = memory(&["/r/b/m.obk", "/r/a/m.obk"]);
         let ModuleSearch::Ambiguous(p) =
-            ModuleSource::Memory(&files).find(Path::new("/r"), "m", &[])
+            ModuleSource::Memory(&files).find(&ModuleIndex::default(), Path::new("/r"), "m", &[])
         else {
             panic!("expected ambiguity");
         };

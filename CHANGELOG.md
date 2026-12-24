@@ -11,6 +11,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A `Cell ▷ T` parameter reads and rebinds (`⚙︎`) the caller's cell; `˚c` passes it on.
+- Interfaces: `⌬` declares one and `⊨` implements it for a type, with dispatch on the first argument (`ADR-034`).
+- `⇶`: a parallel map over an `Array` across the machine's cores (`ADR-036`).
+- 32 and 128-bit integers, 32-bit reals and 128-bit exact decimals: `⟁³²`, `⟁¹²⁸`, `⧆³²`, `⧆¹²⁸` (`ADR-033`).
 - `⍇`: the smallest key of a `Map` as an `Optional`, in O(log n), so a map can serve as a priority queue without listing every key (`⌸`).
 - Diagnostics catalog in [`docs/diagnostics.md`](docs/diagnostics.md) detailing all parser, typecheck, and runtime diagnostic codes with explanations, severity levels, and code examples.
 - Domain glossary in [`docs/glossary.md`](docs/glossary.md) standardizing canonical terminology across language syntax, types, evaluator, runtime capabilities, and tooling.
@@ -19,6 +23,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Programs run on a register bytecode virtual machine instead of a tree-walking evaluator (`ADR-032`).
+- `obfusku bundle` embeds only the modules the entry module's imports lead to.
+- A run walks each module tree once, however many imports it resolves.
 - `⌽` and `⊞` pass both arguments to the folding function at once.
 - Faster evaluation: a chain of `λ` compiles to one function, so a saturated call allocates one frame; the CLI uses the `mimalloc` allocator, a prefix slice (`⌷ 0 n`) shares structure instead of copying the array, and value drops and native application do less work.
 - Faster collections: a native given all its arguments at once is called once, without a closure per argument, and mapping, filtering, folding, comparing and rendering an `Array` no longer copy it first.
@@ -44,6 +51,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A parameter named like a top-level `≔˚` cell, or a pattern binder like it, was read as a cell and failed to type.
+- A written `Cell ▷ T` annotation now names the built-in cell type; declaring a type called `Cell` is an error.
+- `✚`, `☠︎`, `✱`, `÷` and `⌗` infer an unknown left operand from the right one, so `λ(x) → x ✚ c` types.
+- A cycle through mutable cells was never freed (`ADR-035`).
+- The REPL echoed a synthesized exception constructor after a line that bound nothing.
 - `check`, `build` and the language server no longer execute imported modules.
 - Writing through a symbolic link whose target does not exist yet could leave the filesystem root.
 - A program could rewrite `obfusku.toml` or `obfusku.lock` and grant itself capabilities.

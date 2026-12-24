@@ -53,6 +53,9 @@ impl Checker {
         out: &mut Vec<(TypeVarId, Constraint)>,
     ) -> Result<(), Diagnostic> {
         let ty = self.resolve(ty);
+        if let Constraint::Implements(interface) = constraint {
+            return self.reduce_implements(&ty, interface, span, out);
+        }
         let fail = |why: &str| {
             Diagnostic::error(
                 format!(
@@ -63,8 +66,23 @@ impl Checker {
                 span,
             )
         };
+        let numeric = matches!(
+            ty,
+            Type::Int | Type::Int32 | Type::Int128 | Type::Real | Type::Real32 | Type::Dec128
+        );
+        if constraint == Constraint::Numeric && !numeric && !matches!(ty, Type::Var(_)) {
+            return Err(fail("a conversion takes a number"));
+        }
         match &ty {
-            Type::Int | Type::Real | Type::Str | Type::Bool | Type::Unit => Ok(()),
+            Type::Int
+            | Type::Int32
+            | Type::Int128
+            | Type::Real
+            | Type::Real32
+            | Type::Dec128
+            | Type::Str
+            | Type::Bool
+            | Type::Unit => Ok(()),
             Type::Var(v) => {
                 if !out.contains(&(*v, constraint)) {
                     out.push((*v, constraint));
@@ -73,7 +91,7 @@ impl Checker {
             }
             Type::Function(..) => Err(fail("a function value has no generated operations")),
             Type::Cell(inner) => match constraint {
-                Constraint::Eq => Ok(()),
+                Constraint::Eq | Constraint::Numeric | Constraint::Implements(_) => Ok(()),
                 Constraint::Ord => Err(fail("a mutable cell has no order")),
                 Constraint::Show => self.reduce_type(inner, constraint, span, seen, out),
             },
@@ -109,6 +127,51 @@ impl Checker {
         }
     }
 
+    /// An interface is implemented per type, never per instance, so the
+    /// type's arguments do not matter.
+    fn reduce_implements(
+        &self,
+        ty: &Type,
+        interface: &'static str,
+        span: Span,
+        out: &mut Vec<(TypeVarId, Constraint)>,
+    ) -> Result<(), Diagnostic> {
+        if let Type::Var(v) = ty {
+            let wanted = (*v, Constraint::Implements(interface));
+            if !out.contains(&wanted) {
+                out.push(wanted);
+            }
+            return Ok(());
+        }
+        let found =
+            type_key(ty).is_some_and(|key| self.implementations.contains_key(&(interface, key)));
+        if found {
+            Ok(())
+        } else {
+            Err(Diagnostic::error(
+                format!(
+                    "'{}' does not implement '{interface}' (declare '⊨' before this use)",
+                    ty.describe()
+                ),
+                span,
+            ))
+        }
+    }
+
+    /// Reports interface requirements on already known types, so a use
+    /// cannot run before the implementation that satisfies it is declared.
+    pub(crate) fn discharge_implements(&mut self) {
+        for obligation in std::mem::take(&mut self.obligations) {
+            let is_known = matches!(obligation.constraint, Constraint::Implements(_))
+                && !matches!(self.resolve(&obligation.ty), Type::Var(_));
+            if !is_known {
+                self.obligations.push(obligation);
+            } else if let Err(d) = self.reduce(&obligation, &mut HashSet::new(), &mut Vec::new()) {
+                self.deferred.push(d);
+            }
+        }
+    }
+
     /// Discharges every outstanding obligation and returns the errors.
     ///
     /// A requirement left on a bare variable is ambiguous but harmless: no
@@ -121,6 +184,14 @@ impl Checker {
             }
         }
         errors
+    }
+}
+
+/// [`obfusku_core::types::Type::key`] for a checker type.
+pub(crate) fn type_key(ty: &Type) -> Option<String> {
+    match ty {
+        Type::Adt(name, _) => Some(name.clone()),
+        other => other.to_core()?.key().map(str::to_string),
     }
 }
 

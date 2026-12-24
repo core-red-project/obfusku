@@ -58,6 +58,10 @@ pub(crate) const fn base_type(ty: BaseType) -> &'static str {
     match ty {
         BaseType::Int => "\u{27C1}",  // ⟁
         BaseType::Real => "\u{29C6}", // ⧆
+        BaseType::Int32 => "⟁³²",
+        BaseType::Int128 => "⟁¹²⁸",
+        BaseType::Real32 => "⧆³²",
+        BaseType::Dec128 => "⧆¹²⁸",
         BaseType::Str => "\u{2318}",  // ⌘
         BaseType::Bool => "\u{25CB}", // ○
         BaseType::Unit => "\u{2205}", // ∅

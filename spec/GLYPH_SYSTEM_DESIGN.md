@@ -795,6 +795,21 @@ by this pair, and none is added here.
 
 ---
 
+**Widths (`ADR-033`).** A superscript `³²` or `¹²⁸` qualifies a numeric type
+glyph or literal. In expression position a numeric type glyph, with or without
+width, is the conversion to that type; `↗` and `↘` keep their meaning.
+
+---
+
+**Interfaces (`ADR-034`).** `⌬` declares an interface and `⊨` implements it:
+"a structure of operations" and "this type models it".
+
+---
+
+**Parallel map (`ADR-036`).** `⇶`, "three streams at once".
+
+---
+
 ## 10.7 Collections — array construction, `Map`, `Set`, rendering (`ADR-025`)
 
 Every glyph here is an ordinary single-symbol name, curried, host-provided,

@@ -10,6 +10,10 @@ pub(super) fn lower_type_ref(ty: &TypeRef) -> Type {
     match ty {
         TypeRef::Base(BaseType::Int, _) => Type::Int,
         TypeRef::Base(BaseType::Real, _) => Type::Real,
+        TypeRef::Base(BaseType::Int32, _) => Type::Int32,
+        TypeRef::Base(BaseType::Int128, _) => Type::Int128,
+        TypeRef::Base(BaseType::Real32, _) => Type::Real32,
+        TypeRef::Base(BaseType::Dec128, _) => Type::Dec128,
         TypeRef::Base(BaseType::Str, _) => Type::Str,
         TypeRef::Base(BaseType::Bool, _) => Type::Bool,
         TypeRef::Base(BaseType::Unit, _) => Type::Unit,
@@ -21,6 +25,8 @@ pub(super) fn lower_type_ref(ty: &TypeRef) -> Type {
         TypeRef::Apply(lhs, rhs, _) => {
             let arg = lower_type_ref(rhs);
             match lower_type_ref(lhs) {
+                // The built-in cell (`SEMANTIC_CORE.md` §12.1), not a declared type.
+                Type::Adt(name, args) if name == "Cell" && args.is_empty() => Type::cell(arg),
                 Type::Adt(name, mut args) => {
                     args.push(arg);
                     Type::Adt(name, args)
@@ -79,7 +85,15 @@ pub(super) fn rename_type_params(ty: Type, rename: &HashMap<String, String>) -> 
                 .map(|a| rename_type_params(a, rename))
                 .collect(),
         ),
-        other @ (Type::Int | Type::Real | Type::Str | Type::Bool | Type::Unit) => other,
+        other @ (Type::Int
+        | Type::Int32
+        | Type::Int128
+        | Type::Real32
+        | Type::Dec128
+        | Type::Real
+        | Type::Str
+        | Type::Bool
+        | Type::Unit) => other,
     }
 }
 
@@ -122,6 +136,11 @@ mod tests {
 
     fn lowered(ty: &str) -> Type {
         lower_type_ref(&annotation(ty))
+    }
+
+    #[test]
+    fn a_written_cell_is_the_built_in_cell() {
+        assert_eq!(lowered("Cell ▷ ⟁"), Type::cell(Type::Int));
     }
 
     #[test]

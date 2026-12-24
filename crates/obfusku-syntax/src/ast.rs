@@ -24,10 +24,11 @@ mod pattern;
 mod type_ref;
 
 pub use declaration::{
-    Declaration, FnParameter, FunctionDeclaration, ImportDeclaration, Module, TypeDeclaration,
-    ValueDeclaration, VariantDecl,
+    Declaration, FnParameter, FunctionDeclaration, ImplementDeclaration, ImportDeclaration,
+    InterfaceDeclaration, Module, TypeDeclaration, ValueDeclaration, VariantDecl,
 };
 pub use expression::{Argument, Expression, Parameter, Stage};
+pub use obfusku_core::ast::Literal;
 pub use operator::{BinOp, UnOp};
 pub use pattern::{MatchArm, Pattern};
 pub use type_ref::{BaseType, TypeRef};

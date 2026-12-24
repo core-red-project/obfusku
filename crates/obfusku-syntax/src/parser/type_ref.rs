@@ -46,6 +46,10 @@ impl Parser<'_> {
         let base = match self.peek() {
             TokenKind::TyInt => Some(BaseType::Int),
             TokenKind::TyReal => Some(BaseType::Real),
+            TokenKind::TyInt32 => Some(BaseType::Int32),
+            TokenKind::TyInt128 => Some(BaseType::Int128),
+            TokenKind::TyReal32 => Some(BaseType::Real32),
+            TokenKind::TyDec128 => Some(BaseType::Dec128),
             TokenKind::TyStr => Some(BaseType::Str),
             TokenKind::TyBool => Some(BaseType::Bool),
             TokenKind::TyUnit => Some(BaseType::Unit),

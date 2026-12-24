@@ -6,9 +6,10 @@
 //! front.
 
 use super::Prelude;
-use obfusku_core::ast::{Module, TypeDecl};
+use obfusku_core::ast::{BindingGroup, Module, TypeDecl};
 use obfusku_diagnostics::{Diagnostic, Span};
 use std::collections::HashMap;
+use std::collections::HashSet;
 
 /// Fails if any top-level binding reuses a prelude name or another binding's
 /// name.
@@ -100,6 +101,33 @@ fn record<'a>(
 }
 
 fn into_result(errors: Vec<Diagnostic>) -> Result<(), Vec<Diagnostic>> {
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
+}
+
+/// An interface method is a top-level name like any binding (`ADR-034`).
+pub(super) fn reject_method_clashes(
+    module: &Module,
+    prelude: &Prelude,
+) -> Result<(), Vec<Diagnostic>> {
+    let mut seen: HashSet<&str> = module.bound_names().collect();
+    let mut errors = Vec::new();
+    for group in &module.bindings {
+        let BindingGroup::Interface(interface) = group else {
+            continue;
+        };
+        for method in &interface.methods {
+            if prelude.contains_key(&method.name) || !seen.insert(&method.name) {
+                errors.push(Diagnostic::error(
+                    format!("'{}' is already bound", method.name),
+                    method.span,
+                ));
+            }
+        }
+    }
     if errors.is_empty() {
         Ok(())
     } else {

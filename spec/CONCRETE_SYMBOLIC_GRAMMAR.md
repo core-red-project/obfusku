@@ -131,6 +131,7 @@ IntLiteral     ::= IntDigits
 RealLiteral     ::= IntDigits "." IntDigits Exponent?
                  | IntDigits Exponent
 Exponent        ::= ("e"|"E") ("+"|"-")? digit+
+Width           ::= "³²" | "¹²⁸"               -- suffix of a number (ADR-033)
 StringLiteral   ::= '"' StringChar* '"'
 StringChar      ::= (any char except '"' or '\')
                    | EscapeSequence
@@ -372,6 +373,13 @@ ReferenceForm        ::= "˚" name
 - **`ReadForm`** is what an ordinary, unmarked `Reference` to a name
   bound with `≔˚` (§8.1) desugars to — `MutRead(Var(name))`
   (`SEMANTIC_CORE.md` §12) — at every such use site.
+- **Cell parameters.** A parameter annotated `Cell ▷ T`, in a named
+  function or a lambda, is a mut-bound name inside the body: `c` reads,
+  `c ⚙︎ v` rebinds the caller's cell, and `˚c` hands the cell on (also to a
+  recursive call). Passing one in is written `f(˚x)`. Rebinding it from a
+  nested lambda needs `˚c` there, as for any captured cell. Every other
+  parameter and every pattern binder is immutable, even if it shadows a
+  mut-bound name.
 - **`RebindForm`** (`x ⚙︎ expr`) desugars to `MutRebind(Var(x), expr)`.
   `⚙︎` is the same glyph `GLYPH_SYSTEM_DESIGN.md` §5 cherry-picked from
   the old catalog's `Assign` — a genuine reuse, not a new assignment.
@@ -652,6 +660,14 @@ distinguishes the two productions by the left-hand identifier's case
 decidable from the very first token, before any lookahead into the
 right-hand side is even needed.
 
+### 8.3a Interfaces (`ADR-034`)
+
+```
+InterfaceDeclaration      ::= "⌬" Tag "(" identifier ")" "{" Signature ("⟢" Signature)* "}"
+Signature                 ::= identifier ":" Type
+ImplementationDeclaration ::= "⊨" Tag "(" Type ")" "{" (FunctionDeclaration "⟢"?)* "}"
+```
+
 ### 8.4 Export
 ```
 ExportedDeclaration ::= any Declaration with "⟳" immediately following its "≔" or "→"
@@ -691,7 +707,7 @@ uniform claim the grammar itself never actually accepted.)
 
 ```
 Type ::= BaseType | Tag | FunctionType | TypeApplication | "(" Type ")"
-BaseType        ::= "⟁" | "⧆" | "⌘" | "○" | "∅"
+BaseType        ::= "⟁" Width? | "⧆" Width? | "⌘" | "○" | "∅"
 FunctionType    ::= Type "→" Type              -- right-associative
 TypeApplication ::= Type "▷" Type              -- left-associative, tighter than "→"
 ```

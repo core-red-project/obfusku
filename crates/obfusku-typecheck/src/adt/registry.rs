@@ -13,10 +13,12 @@ pub(crate) const EXCEPTION: &str = "Exception";
 pub(crate) const ARRAY: &str = "Array";
 /// Built-in containers, which have type parameters but no constructors
 /// (`ADR-025`); `⌭` (bytes, `ADR-027`) is the one non-generic container.
-const CONTAINERS: [(&str, &[&str]); 4] = [
+const CONTAINERS: [(&str, &[&str]); 5] = [
     (ARRAY, &["t"]),
     ("Map", &["k", "v"]),
     ("Set", &["k"]),
+    // `Cell ▷ t` lowers to `CoreType::Cell`; this entry rejects a bare `Cell`.
+    ("Cell", &["t"]),
     ("⌭", &[]),
 ];
 

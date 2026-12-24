@@ -15,6 +15,7 @@ impl Lowerer {
             Pattern::Wildcard(span) => core::Pattern::Wildcard(*span),
             Pattern::Int(v, span) => core::Pattern::Lit(Literal::Int(*v), *span),
             Pattern::Real(v, span) => core::Pattern::Lit(Literal::Real(*v), *span),
+            Pattern::Sized(v, span) => core::Pattern::Lit(v.clone(), *span),
             Pattern::Str(v, span) => core::Pattern::Lit(Literal::Str(v.clone()), *span),
             Pattern::Bool(v, span) => core::Pattern::Lit(Literal::Bool(*v), *span),
             Pattern::Constructor { tag, args, span } => core::Pattern::Constructor {

@@ -29,6 +29,10 @@ use super::modules::ModuleSource;
 use super::search::walk_obk_files;
 use crate::report::host_error::read_error;
 use obfusku_diagnostics::Diagnostic;
+use obfusku_diagnostics::SourceId;
+use obfusku_syntax::lexer::TokenKind;
+use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
@@ -136,8 +140,50 @@ fn bundle_path_of(path: &Path, root: &Path) -> String {
         .join("/")
 }
 
-/// Collects `path`'s Project (`ADR-017`): every `.obk` under its root plus
-/// the manifest, with the entry file named relative to that root.
+/// The module names `source` imports.
+fn imports(source: &[u8]) -> Vec<String> {
+    let text = String::from_utf8_lossy(source);
+    let tokens = obfusku_syntax::lexer::tokenize(&text, SourceId(0)).unwrap_or_default();
+    tokens
+        .windows(2)
+        .filter_map(|pair| match (&pair[0].kind, &pair[1].kind) {
+            (TokenKind::Import, TokenKind::Ident(name)) => Some(name.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Drops the modules no import leads to from `entry`, such as tests. Names
+/// are matched across packages, keeping more rather than less, so whatever
+/// resolved or was ambiguous on disk still is.
+fn keep_reachable(entry: &str, files: &mut Vec<(String, Vec<u8>)>) {
+    let stem = |path: &str| Path::new(path).file_stem().map(OsStr::to_os_string);
+    let is_module = |path: &str| Path::new(path).extension().is_some_and(|e| e == "obk");
+    let mut kept: Vec<bool> = files
+        .iter()
+        .map(|(path, _)| !is_module(path) || path == entry)
+        .collect();
+    let mut pending: Vec<usize> = (0..files.len()).filter(|i| files[*i].0 == entry).collect();
+    let mut seen = HashSet::new();
+    while let Some(at) = pending.pop() {
+        for name in imports(&files[at].1) {
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            for (i, (path, _)) in files.iter().enumerate() {
+                if !kept[i] && stem(path).is_some_and(|s| s == name.as_str()) {
+                    kept[i] = true;
+                    pending.push(i);
+                }
+            }
+        }
+    }
+    let mut kept = kept.into_iter();
+    files.retain(|_| kept.next().unwrap_or(true));
+}
+
+/// Collects `path`'s Project (`ADR-017`): the entry module, every module its
+/// imports lead to and the manifest, named relative to the Project root.
 pub fn collect(path: &Path) -> Result<Bundle, Diagnostic> {
     let entry = resolve_entry_point(path)?;
     let root = entry
@@ -202,8 +248,10 @@ pub fn collect(path: &Path) -> Result<Bundle, Diagnostic> {
         })
         .collect();
     edges.sort();
+    let entry = relative(&entry_file);
+    keep_reachable(&entry, &mut files);
     Ok(Bundle {
-        entry: relative(&entry_file),
+        entry,
         files,
         edges,
     })
@@ -325,6 +373,22 @@ pub fn run_embedded(bundle: &Bundle, args: &[String]) -> std::process::ExitCode 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_what_imports_reach_is_kept() {
+        let file = |p: &str, s: &str| (p.to_string(), s.as_bytes().to_vec());
+        let mut files = vec![
+            file("main.obk", "⟲ a\n❧\n"),
+            file("lib/a.obk", "⟲ b\n❧\n"),
+            file("lib/b.obk", "// ⟲ c\n❧\n"),
+            file("c.obk", "❧\n"),
+            file("main_test.obk", "⟲ a\n❧\n"),
+            file("obfusku.toml", ""),
+        ];
+        super::keep_reachable("main.obk", &mut files);
+        let kept: Vec<&str> = files.iter().map(|(p, _)| p.as_str()).collect();
+        assert_eq!(kept, ["main.obk", "lib/a.obk", "lib/b.obk", "obfusku.toml"]);
+    }
+
     use super::*;
 
     #[test]

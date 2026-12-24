@@ -25,6 +25,7 @@ obfusku-fmt = { version = "1.1.0", path = "../obfusku-fmt" }
 toml = { version = "1.2", default-features = false, features = ["parse", "serde", "std"] }
 unicode-segmentation = "1"
 mimalloc = "3.7.3"
+rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
 
 [lints]
 workspace = true

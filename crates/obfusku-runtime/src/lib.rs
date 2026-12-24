@@ -18,8 +18,8 @@
 //!
 //! ```text
 //! Core AST ──ir::Compiler──▶ ir::Node ──eval::eval──▶ Value
-//!   (names)                  (slots, cells,           (persistent data,
-//!                             interned tags)           closures, natives)
+//!   (names)                  (slots, cells,   (bytecode,  (persistent data,
+//!                             interned tags)   VM)         closures, natives)
 //! ```
 //!
 //! # Map
@@ -29,24 +29,25 @@
 //! | `program` | entry points: [`evaluate`], [`evaluate_with_prelude`], … |
 //! | `value` | [`Value`], closures and natives |
 //! | `ir` | the resolved tree the evaluator runs |
-//! | `eval` | the evaluator: trampoline, limits, traces |
-//! | `env` | activation frames |
+//! | `eval` | bytecode, the virtual machine, limits, traces |
 //! | `ops` | generated ordering and rendering ([`show`]) |
 //! | `persistent` | immutable data structures: [`PVec`], [`PMap`], [`Text`] |
 //! | `variants` | constructor order and record fields, known at run time |
 
 #![warn(missing_docs)]
 
-pub mod env;
+mod cycles;
 pub mod eval;
 pub mod ir;
 pub mod ops;
+mod parallel;
 pub mod persistent;
 mod program;
 pub mod value;
 pub mod variants;
 
 pub use ops::show;
+pub use parallel::{Host, parallel_map, set_host};
 pub use persistent::{PMap, PVec, Text};
 pub use program::{
     Evaluated, Fault, closure_from_core, evaluate, evaluate_with_prelude,

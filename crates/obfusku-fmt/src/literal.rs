@@ -2,6 +2,7 @@
 
 use crate::glyph::MIN_INT_LITERAL;
 use crate::printer::Printer;
+use obfusku_syntax::ast::Literal;
 use std::fmt::Write as _;
 use unicode_normalization::{char::canonical_combining_class, is_nfc};
 
@@ -17,6 +18,26 @@ impl Printer {
         } else {
             self.push_str(&value.to_string());
         }
+    }
+
+    /// A literal with a width suffix (`ADR-033`).
+    pub(crate) fn sized(&mut self, value: &Literal) {
+        let text = match value {
+            Literal::Int32(n) => format!("{n}³²"),
+            Literal::Int128(n) => format!("{n}¹²⁸"),
+            // `Debug` keeps the `.0` or exponent that makes it a float.
+            Literal::Real32(x) => format!("{x:?}³²"),
+            Literal::Dec128(digits) => format!("{digits}¹²⁸"),
+            // The parser builds `Sized` from width suffixes only.
+            Literal::Int(_)
+            | Literal::Real(_)
+            | Literal::Str(_)
+            | Literal::Bool(_)
+            | Literal::Unit => {
+                return;
+            }
+        };
+        self.push_str(&text);
     }
 
     /// A real literal. Whole numbers keep a `.0` so they stay `Real` rather

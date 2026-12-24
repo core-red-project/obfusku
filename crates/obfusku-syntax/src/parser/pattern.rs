@@ -30,6 +30,10 @@ impl Parser<'_> {
                 self.advance();
                 Ok(Pattern::Real(v, span))
             }
+            TokenKind::Sized(v) => {
+                self.advance();
+                Ok(Pattern::Sized(v, span))
+            }
             TokenKind::Str(v) => {
                 self.advance();
                 Ok(Pattern::Str(v, span))

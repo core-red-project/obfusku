@@ -1,5 +1,7 @@
 //! The lexer's output vocabulary.
 
+use obfusku_core::ast::Literal;
+
 use obfusku_diagnostics::Span;
 
 /// What a token is. Glyphs are named by *role* (`Bind`, `Arrow`), not by
@@ -11,6 +13,8 @@ pub enum TokenKind {
     Int(i64),
     /// A real literal.
     Real(f64),
+    /// A literal carrying a width suffix (`ADR-033`).
+    Sized(Literal),
     /// A string literal, escapes resolved.
     Str(String),
     /// `◉` or `◎`.
@@ -110,6 +114,18 @@ pub enum TokenKind {
     TyInt,
     /// `⧆`: the `Real` type.
     TyReal,
+    /// `⌬`: declares an interface (`ADR-034`).
+    InterfaceDecl,
+    /// `⊨`: implements one.
+    ImplementDecl,
+    /// `⟁³²`.
+    TyInt32,
+    /// `⟁¹²⁸`.
+    TyInt128,
+    /// `⧆³²`.
+    TyReal32,
+    /// `⧆¹²⁸`.
+    TyDec128,
     /// `⌘`: the `Str` type.
     TyStr,
     /// `○`: the `Bool` type.

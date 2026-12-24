@@ -19,6 +19,9 @@ mod map;
 mod text;
 mod vector;
 
+pub(crate) use map::Node as MapNode;
 pub use map::PMap;
 pub use text::Text;
+pub(crate) use vector::Node as TrieNode;
 pub use vector::PVec;
+pub(crate) use vector::Repr;

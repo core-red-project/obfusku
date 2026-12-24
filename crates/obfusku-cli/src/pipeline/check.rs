@@ -123,11 +123,22 @@ pub(super) fn check_text(
     };
     let denied = caps.map(|c| capability::denied(&c)).unwrap_or_default();
     capability::deny_natives(&denied, &mut values);
+    // Workers of `⇶` get the same natives, under the same grants.
+    let (root, args) = (fs_root.to_path_buf(), host.args.to_vec());
+    obfusku_runtime::set_host(std::sync::Arc::new(move || {
+        let (_, mut values) = natives::load(Some(&root), &args);
+        capability::deny_natives(
+            &caps.map(|c| capability::denied(&c)).unwrap_or_default(),
+            &mut values,
+        );
+        values
+    }));
 
     // An explicit import wins over an ambient stdlib name of the same name.
     // That is deliberate rather than "whichever inserts last": the author
     // wrote `⟲` for this one, while the stdlib name is only ever implicit.
     let ambient = Ambient {
+        index: std::rc::Rc::default(),
         types: type_prelude.clone(),
         values: values.clone(),
         type_decls: all_type_decls.clone(),

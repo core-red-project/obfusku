@@ -1,6 +1,6 @@
 //! Exceptions in flight and the runtime's own raises.
 
-use super::context::{Ctx, mark_raise};
+use super::context::mark_raise;
 use crate::persistent::Text;
 use crate::value::Value;
 use obfusku_diagnostics::Span;
@@ -53,10 +53,8 @@ pub(super) fn non_exhaustive_match() -> Value {
     exception("NonExhaustiveMatch", Vec::new())
 }
 
-/// The recursion-limit error, anchored at the innermost call in flight
-/// rather than at nothing.
-pub(super) fn limit_error(cx: &Ctx) -> Value {
-    let span = cx.calls.last().map_or_else(Span::default, |f| f.call_site);
+/// The recursion-limit error, anchored at the call that exceeded it.
+pub(super) fn limit_error(span: Span) -> Value {
     err_value(span, "recursion limit exceeded")
 }
 
@@ -93,14 +91,9 @@ mod tests {
     }
 
     #[test]
-    fn the_limit_error_is_anchored_at_the_innermost_call() {
+    fn the_limit_error_is_anchored_at_its_call() {
         let site = Span::new(obfusku_diagnostics::SourceId(0), 3, 4);
-        let mut cx = Ctx::default();
-        cx.calls.push(super::super::TraceFrame {
-            function: Rc::from("f"),
-            call_site: site,
-        });
-        let _ = limit_error(&cx);
+        let _ = limit_error(site);
         assert_eq!(super::super::context::take_raise_span(), Some(site));
     }
 }

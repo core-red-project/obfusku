@@ -6,8 +6,9 @@
 //! generated equality, ordering and rendering (`ops`) be total functions.
 
 use crate::eval::EvalResult;
-use crate::ir::{Member, Node};
+use crate::eval::Proto;
 use crate::persistent::{PMap, PVec, Text};
+use rust_decimal::Decimal;
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::fmt;
@@ -20,33 +21,27 @@ use std::rc::Rc;
 /// closure is decided by whether the captured value is the cell itself or a
 /// read of it, not by how capture works.
 pub struct ClosureData {
-    /// Parameters the body's frame holds.
-    pub arity: u32,
-    /// Arguments of a partial application, fewer than `arity`.
+    /// The compiled function.
+    pub(crate) proto: Rc<Proto>,
+    /// Arguments of a partial application, fewer than the function takes.
     pub args: Vec<Value>,
-    /// Slots the body's frame needs.
-    pub slots: u32,
-    /// The compiled body.
-    pub body: Rc<Node>,
     /// The outer values the body uses.
     pub captured: Rc<[Value]>,
     /// The recursive group it is a member of, if any.
     pub group: Option<Rc<Group>>,
-    /// The name it was bound to, for call traces; `λ` if anonymous.
-    pub name: Rc<str>,
 }
 
 /// What the members of one activation of a local recursive group share.
 pub struct Group {
     /// The functions.
-    pub members: Rc<[Member]>,
+    pub(crate) members: Rc<[Rc<Proto>]>,
     /// The outer values they use.
     pub captured: Rc<[Value]>,
 }
 
 impl fmt::Debug for ClosureData {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "<function {}>", self.name)
+        write!(f, "<function {}>", self.proto.name)
     }
 }
 
@@ -115,6 +110,14 @@ pub enum Value {
     Int(i64),
     /// `⧆`: an IEEE-754 double.
     Real(f64),
+    /// A 32-bit integer (`ADR-033`).
+    Int32(i32),
+    /// A 128-bit integer, boxed to keep a value two words.
+    Int128(Rc<i128>),
+    /// An IEEE-754 single.
+    Real32(f32),
+    /// An exact decimal, boxed like `Int128`.
+    Dec128(Rc<Decimal>),
     /// `⌘`: an immutable string, stored as a rope.
     Str(Text),
     /// `○`: `◉` or `◎`.
@@ -225,6 +228,10 @@ fn eq_heads(a: &Value, b: &Value, rest: &mut Vec<(Value, Value)>) -> bool {
     match (a, b) {
         (Value::Int(a), Value::Int(b)) => a == b,
         (Value::Real(a), Value::Real(b)) => a == b || (a.is_nan() && b.is_nan()),
+        (Value::Int32(a), Value::Int32(b)) => a == b,
+        (Value::Int128(a), Value::Int128(b)) => a == b,
+        (Value::Real32(a), Value::Real32(b)) => a == b || (a.is_nan() && b.is_nan()),
+        (Value::Dec128(a), Value::Dec128(b)) => a == b,
         (Value::Str(a), Value::Str(b)) => a == b,
         (Value::Bool(a), Value::Bool(b)) => a == b,
         (Value::Unit, Value::Unit) => true,

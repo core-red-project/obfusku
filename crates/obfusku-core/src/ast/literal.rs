@@ -15,6 +15,15 @@ pub enum Literal {
     /// An IEEE-754 double. Equality on it is exact (`SEMANTIC_CORE.md` §18),
     /// so `NaN` equals `NaN` is a defined result, not an accident of `f64`.
     Real(f64),
+    /// A 32-bit signed integer, written `n³²` (`ADR-033`).
+    Int32(i32),
+    /// A 128-bit signed integer, written `n¹²⁸`.
+    Int128(i128),
+    /// An IEEE-754 binary32, written `x³²`.
+    Real32(f32),
+    /// An exact decimal, written `x¹²⁸`. Kept as its digits, which the lexer
+    /// has already validated, so Core needs no decimal arithmetic.
+    Dec128(String),
     /// A UTF-8 string. Strings are values, not references.
     Str(String),
     /// `true` or `false`.
@@ -32,6 +41,10 @@ impl Literal {
         match self {
             Literal::Int(_) => Type::Int,
             Literal::Real(_) => Type::Real,
+            Literal::Int32(_) => Type::Int32,
+            Literal::Int128(_) => Type::Int128,
+            Literal::Real32(_) => Type::Real32,
+            Literal::Dec128(_) => Type::Dec128,
             Literal::Str(_) => Type::Str,
             Literal::Bool(_) => Type::Bool,
             Literal::Unit => Type::Unit,

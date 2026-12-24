@@ -14,6 +14,7 @@
 //! ADT registry, check each binding group in order, then resolve every
 //! binding's type in a second pass.
 
+mod interface;
 mod names;
 mod session;
 
@@ -114,6 +115,7 @@ pub fn check_shadowing(
         .cloned()
         .collect();
     names::reject_type_clashes(&type_decls)?;
+    names::reject_method_clashes(module, &prelude)?;
 
     let mut session = Session::new(AdtRegistry::build(&type_decls)?, prelude);
     for group in &module.bindings {

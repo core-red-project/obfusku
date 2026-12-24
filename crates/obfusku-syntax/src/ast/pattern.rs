@@ -1,6 +1,7 @@
 //! Match arms and patterns as written (`CONCRETE_SYMBOLIC_GRAMMAR.md` §10–§11).
 
 use super::Expression;
+use obfusku_core::ast::Literal;
 use obfusku_diagnostics::Span;
 
 /// `Pattern "→" Expression`.
@@ -25,6 +26,8 @@ pub enum Pattern {
     Int(i64, Span),
     /// A real literal.
     Real(f64, Span),
+    /// A number with a width suffix (`ADR-033`).
+    Sized(Literal, Span),
     /// A string literal.
     Str(String, Span),
     /// `◉` or `◎`.
@@ -54,6 +57,25 @@ pub enum Pattern {
 }
 
 impl Pattern {
+    /// Appends every name the pattern binds.
+    pub(crate) fn binders(&self, out: &mut Vec<String>) {
+        match self {
+            Pattern::Var(name, _) => out.push(name.clone()),
+            Pattern::Constructor { args, .. } => args.iter().for_each(|p| p.binders(out)),
+            Pattern::NamedConstructor { fields, .. } => {
+                for (_, p) in fields {
+                    p.binders(out);
+                }
+            }
+            Pattern::Wildcard(_)
+            | Pattern::Int(..)
+            | Pattern::Real(..)
+            | Pattern::Sized(..)
+            | Pattern::Str(..)
+            | Pattern::Bool(..) => {}
+        }
+    }
+
     /// The whole pattern.
     #[must_use]
     pub fn span(&self) -> Span {
@@ -62,6 +84,7 @@ impl Pattern {
             | Pattern::Wildcard(s)
             | Pattern::Int(_, s)
             | Pattern::Real(_, s)
+            | Pattern::Sized(_, s)
             | Pattern::Str(_, s)
             | Pattern::Bool(_, s)
             | Pattern::Constructor { span: s, .. }

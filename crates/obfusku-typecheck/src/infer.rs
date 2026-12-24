@@ -154,9 +154,21 @@ pub(crate) struct Checker {
     /// annotation. Cached checker-wide because desugaring renames them to be
     /// module-unique, so equal names mean the same variable by construction.
     lambda_param_vars: HashMap<String, Type>,
+    /// Each known interface's methods (`ADR-034`).
+    pub(crate) interfaces: HashMap<String, Vec<(String, Scheme)>>,
+    /// Which types implement what, with where it was declared.
+    pub(crate) implementations: HashMap<(&'static str, String), String>,
 }
 
 impl Checker {
+    /// How many parameters the declared type `name` takes.
+    pub(crate) fn type_parameters(&self, name: &str) -> Option<usize> {
+        self.adt_registry
+            .adts
+            .get(name)
+            .map(|info| info.type_params.len())
+    }
+
     /// A checker with no variables, bindings or obligations yet.
     pub(crate) fn new(adt_registry: AdtRegistry) -> Self {
         Checker {
@@ -167,6 +179,8 @@ impl Checker {
             adt_registry,
             warnings: Vec::new(),
             lambda_param_vars: HashMap::new(),
+            interfaces: HashMap::new(),
+            implementations: HashMap::new(),
         }
     }
 

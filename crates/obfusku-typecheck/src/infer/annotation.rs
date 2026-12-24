@@ -47,6 +47,10 @@ fn convert(core_ty: &CoreType, param: &impl Fn(&str) -> Type) -> Type {
     match core_ty {
         CoreType::Int => Type::Int,
         CoreType::Real => Type::Real,
+        CoreType::Int32 => Type::Int32,
+        CoreType::Int128 => Type::Int128,
+        CoreType::Real32 => Type::Real32,
+        CoreType::Dec128 => Type::Dec128,
         CoreType::Str => Type::Str,
         CoreType::Bool => Type::Bool,
         CoreType::Unit => Type::Unit,

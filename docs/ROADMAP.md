@@ -85,7 +85,7 @@ Expected to go stale; re-run periodically. Decision rationale lives in
 - `Raise`/`Catch` typing rules — → `spec/SEMANTIC_CORE.md` §15.1
 
 ### Runtime
-- Tree-walking evaluator, TCO trampoline (non-tail recursion bounded by a catchable recursion limit; tail calls are constant-space) — → `spec/SEMANTIC_CORE.md` §14.1
+- Register bytecode virtual machine (`spec/adr/ADR-032-register-bytecode-virtual-machine.md`) (non-tail recursion bounded by a catchable recursion limit; tail calls are constant-space) — → `spec/SEMANTIC_CORE.md` §14.1
 - `eval::apply_value` — host-native → Obfusku-callback plumbing, scoped to `Array` combinators, non-trampolined, no new language primitive — → `spec/adr/ADR-021-array-combinators-are-pure-natives.md`
 - Values: Int/Real/Str/Bool/Unit/Closure/Cell/Adt/List/Array — → `spec/SEMANTIC_CORE.md` §2, §9.1, §9.2
 - `⌁↑`/`⌁↓`/`⌁↓⌬`/`⌁↑⌬` (ambient I/O, Project-root filesystem boundary, symlink-escape rejection) — → `spec/SEMANTIC_CORE.md` §15.4 · `spec/adr/ADR-010-io-host-boundary.md` · `spec/adr/ADR-019-project-root-filesystem-boundary.md`

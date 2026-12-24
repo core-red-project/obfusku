@@ -17,6 +17,14 @@ pub enum Type {
     Int,
     /// IEEE-754 double.
     Real,
+    /// 32-bit signed integer (`ADR-033`).
+    Int32,
+    /// 128-bit signed integer.
+    Int128,
+    /// IEEE-754 single.
+    Real32,
+    /// 128-bit exact decimal.
+    Dec128,
     /// UTF-8 string.
     Str,
     /// Boolean.
@@ -96,6 +104,25 @@ impl Type {
         t
     }
 
+    /// What an implementation is filed under (`ADR-034`): the glyph of a
+    /// base type or the name of a declared or built-in one.
+    #[must_use]
+    pub fn key(&self) -> Option<&str> {
+        Some(match self {
+            Type::Int => "⟁",
+            Type::Int32 => "⟁³²",
+            Type::Int128 => "⟁¹²⁸",
+            Type::Real => "⧆",
+            Type::Real32 => "⧆³²",
+            Type::Dec128 => "⧆¹²⁸",
+            Type::Str => "⌘",
+            Type::Bool => "○",
+            Type::Unit => "∅",
+            Type::Adt(name, _) => name,
+            Type::Function(..) | Type::Cell(_) | Type::Param(_) => return None,
+        })
+    }
+
     /// The parameter types of a curried function, outermost first.
     #[must_use]
     pub fn params(&self) -> Vec<&Type> {
@@ -117,6 +144,10 @@ impl fmt::Display for Type {
         match self {
             Type::Int => f.write_str("Int"),
             Type::Real => f.write_str("Real"),
+            Type::Int32 => f.write_str("Int32"),
+            Type::Int128 => f.write_str("Int128"),
+            Type::Real32 => f.write_str("Real32"),
+            Type::Dec128 => f.write_str("Decimal128"),
             Type::Str => f.write_str("String"),
             Type::Bool => f.write_str("Bool"),
             Type::Unit => f.write_str("Unit"),

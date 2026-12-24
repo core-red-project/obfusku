@@ -1,6 +1,7 @@
 //! [`PMap`]: the persistent ordered map behind `Value::Map` and
 //! `Value::Set` (`ADR-025`).
 
+use crate::cycles::Handle;
 use crate::ops::cmp_total;
 use crate::value::Value;
 use std::cmp::Ordering;
@@ -8,7 +9,7 @@ use std::rc::Rc;
 
 /// One AVL node. `height` drives balancing and `size` makes `len` O(1).
 #[derive(Debug)]
-struct Node {
+pub(crate) struct Node {
     key: Value,
     val: Value,
     left: Link,
@@ -182,7 +183,25 @@ pub struct PMap {
     root: Link,
 }
 
+impl Node {
+    pub(crate) fn edges(&self, out: &mut Vec<Handle>) {
+        out.extend([&self.key, &self.val].into_iter().filter_map(Handle::of));
+        out.extend(
+            [&self.left, &self.right]
+                .into_iter()
+                .flatten()
+                .cloned()
+                .map(Handle::Tree),
+        );
+    }
+}
+
 impl PMap {
+    /// The root allocation, absent when empty.
+    pub(crate) fn shared(&self) -> Option<Rc<Node>> {
+        self.root.clone()
+    }
+
     /// The empty map.
     #[must_use]
     pub fn new() -> PMap {

@@ -13,10 +13,12 @@
 //! | `pattern` | [`Pattern`], [`MatchArm`] and binder collection |
 //! | `declaration` | [`TypeDecl`], [`VariantDecl`]: sums, tuples and records |
 //! | `binding` | [`Binding`], [`BindingGroup`], [`Module`] |
+//! | `interface` | [`Interface`] and [`Implementation`] |
 
 mod binding;
 mod declaration;
 mod expr;
+mod interface;
 mod literal;
 mod operator;
 mod pattern;
@@ -24,6 +26,7 @@ mod pattern;
 pub use binding::{Binding, BindingGroup, Module};
 pub use declaration::{TypeDecl, VariantDecl};
 pub use expr::Expr;
+pub use interface::{Implementation, Interface, Signature};
 pub use literal::Literal;
 pub use operator::{BinOp, OpClass, UnOp};
 pub use pattern::{MatchArm, Pattern};

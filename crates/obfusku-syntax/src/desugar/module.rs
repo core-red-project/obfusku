@@ -86,6 +86,8 @@ pub(super) fn lower_module(
             Declaration::Exception(variant) => lower_exception(&mut out, variant),
             Declaration::Type(decl) => lower_type_declaration(&mut lowerer, &mut out, decl),
             Declaration::Value(decl) => lower_value_declaration(&mut lowerer, &mut out, decl),
+            Declaration::Interface(decl) => lower_interface(&mut out, decl),
+            Declaration::Implement(decl) => lower_implement(&mut lowerer, &mut out, decl),
         }
     }
     out.flush_run();
@@ -98,6 +100,43 @@ pub(super) fn lower_module(
     } else {
         Err(out.errors)
     }
+}
+
+fn lower_interface(out: &mut Output, decl: &surface::InterfaceDeclaration) {
+    out.bindings.push(BindingGroup::Interface(core::Interface {
+        name: decl.name.clone(),
+        param: decl.param.clone(),
+        methods: decl
+            .methods
+            .iter()
+            .map(|(name, ty, span)| core::Signature {
+                name: name.clone(),
+                ty: lower_type_ref(ty),
+                span: *span,
+            })
+            .collect(),
+        span: decl.span,
+    }));
+}
+
+/// Each method is an ordinary function that is *not* bound under its own
+/// name, so a recursive call in its body goes through the interface.
+fn lower_implement(lowerer: &mut Lowerer, out: &mut Output, decl: &surface::ImplementDeclaration) {
+    let methods = decl
+        .methods
+        .iter()
+        .filter_map(|f| {
+            let binding = lowerer.lower_function_binding(f, false);
+            out.keep(binding)
+        })
+        .collect();
+    out.bindings
+        .push(BindingGroup::Implement(core::Implementation {
+            interface: decl.interface.clone(),
+            target: lower_type_ref(&decl.target),
+            methods,
+            span: decl.span,
+        }));
 }
 
 /// `ADR-026`: one more variant of the open `Exception` type, carried as a
@@ -125,6 +164,12 @@ fn lower_type_declaration(
     out: &mut Output,
     decl: &surface::TypeDeclaration,
 ) {
+    if decl.tag == "Cell" {
+        out.errors.push(Diagnostic::error(
+            "'Cell' is the built-in mutable cell type (SEMANTIC_CORE.md §12.1)",
+            decl.span,
+        ));
+    }
     for variant in &decl.variants {
         if let Some(field_names) = &variant.field_names {
             lowerer

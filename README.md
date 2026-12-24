@@ -33,7 +33,7 @@
 
 Obfusku investigates symbolic purity in programming language design. Rather than layering keywords on top of ASCII syntax, it grounds computation in immutable Core semantics: curried functions, algebraic data types, tail-call optimization, and sound Hindley-Milner type inference.
 
-Source code is tokenized with multi-byte Unicode preservation, parsed into surface AST, desugared into frozen Core AST, verified through strict Hindley-Milner inference, and executed on a lexical environment tree.
+Source code is tokenized with multi-byte Unicode preservation, parsed into surface AST, desugared into frozen Core AST, verified through strict Hindley-Milner inference, and executed by a register bytecode virtual machine.
 
 ### Philosophy
 
@@ -184,7 +184,7 @@ obfusku/
 │   ├── obfusku-diagnostics/  # Spans, diagnostics, SourceMap
 │   ├── obfusku-syntax/       # Lexer, parser, surface AST, desugaring
 │   ├── obfusku-typecheck/    # Hindley-Milner type inference & exhaustiveness
-│   ├── obfusku-runtime/      # Evaluator, lexical environments, TCO
+│   ├── obfusku-runtime/      # Bytecode compiler and virtual machine
 │   ├── obfusku-fmt/          # Canonical source code formatter
 │   ├── obfusku-lsp/          # Language Server Protocol (LSP) daemon
 │   └── obfusku-cli/          # CLI interface, stdlib, REPL
