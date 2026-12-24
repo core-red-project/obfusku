@@ -19,6 +19,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `⌽` and `⊞` pass both arguments to the folding function at once.
 - Faster evaluation: a chain of `λ` compiles to one function, so a saturated call allocates one frame; the CLI uses the `mimalloc` allocator, a prefix slice (`⌷ 0 n`) shares structure instead of copying the array, and value drops and native application do less work.
 - Faster collections: a native given all its arguments at once is called once, without a closure per argument, and mapping, filtering, folding, comparing and rendering an `Array` no longer copy it first.
 - A runtime value takes 16 bytes instead of 40, which cuts memory use by more than half on large arrays and speeds up evaluation (`ADR-031`).
@@ -43,6 +44,15 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `check`, `build` and the language server no longer execute imported modules.
+- Writing through a symbolic link whose target does not exist yet could leave the filesystem root.
+- A program could rewrite `obfusku.toml` or `obfusku.lock` and grant itself capabilities.
+- A fetched dependency could declare any folder on disk as a path dependency.
+- `just check` ignored `actionlint` failures.
+- Checking a module got quadratically slower with the number of functions.
+- Comparing or showing very deeply nested data overflowed the stack.
+- A failed `fmt --write` could leave the source truncated.
+- The REPL blamed the standard library when a name was bound twice.
 - A recursive function declared inside another function was never freed, so calling the outer one in a loop grew memory without bound.
 
 ## [1.1.0] — 2026-10-15

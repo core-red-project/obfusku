@@ -95,6 +95,25 @@ pub fn apply_value(fv: &Value, av: Value) -> EvalResult {
     out
 }
 
+/// `fv(a)(b)`. A function still missing exactly those two arguments takes
+/// them in one frame, with no partial application in between; this is what a
+/// fold calls once per element.
+pub fn apply_two(fv: &Value, a: Value, b: Value) -> EvalResult {
+    match fv {
+        Value::Closure(c) if c.arity as usize == c.args.len() + 2 => {
+            let mut args = Vec::with_capacity(c.slots.max(c.arity) as usize);
+            args.extend_from_slice(&c.args);
+            args.push(a);
+            args.push(b);
+            let mut cx = Ctx::acquire();
+            let out = eval_in(&c.body, &mut frame(c, args), &mut cx);
+            cx.release();
+            out
+        }
+        _ => apply_value(&apply_value(fv, a)?, b),
+    }
+}
+
 /// Depth units one native activation is charged: its Rust frames (the
 /// native, its closure, the callback entry) are several times an `eval`
 /// level, and the limit is sized for `eval` frames.
@@ -849,5 +868,24 @@ mod tests {
         set_recursion_limit(usize::MAX);
         *native.borrow_mut() = None;
         assert!(matches!(got, Err(Raised(Value::Adt(ref a))) if &*a.tag == "InvalidOperation"));
+    }
+
+    #[test]
+    fn applying_two_arguments_matches_applying_them_in_turn() {
+        let var = |n: &str| Expr::Var(n.into(), sp());
+        let sub = Expr::BinaryOp {
+            op: BinOp::Sub,
+            lhs: Box::new(var("a")),
+            rhs: Box::new(var("b")),
+            span: sp(),
+        };
+        let f = run_expr(&lambda("a", lambda("b", sub))).unwrap();
+        let direct = apply_two(&f, Value::Int(10), Value::Int(3)).unwrap();
+        assert!(matches!(direct, Value::Int(7)));
+        let half = apply_value(&f, Value::Int(10)).unwrap();
+        assert!(matches!(
+            apply_value(&half, Value::Int(3)),
+            Ok(Value::Int(7))
+        ));
     }
 }

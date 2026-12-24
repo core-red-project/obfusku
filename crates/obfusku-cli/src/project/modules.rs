@@ -89,6 +89,9 @@ pub struct Ambient {
     pub type_decls: Vec<obfusku_core::ast::TypeDecl>,
     /// Which package each import is searched in (`ADR-029`).
     pub packages: std::rc::Rc<Packages>,
+    /// Imports are type-checked but not evaluated: checking a Project must
+    /// not run its code.
+    pub is_check_only: bool,
 }
 
 /// What imports may shadow, and the one place that rule lives.
@@ -374,8 +377,11 @@ fn resolve_module_uncached(
         &imported_type_decls,
         &shadowable,
     )?;
-    let evaluated =
-        obfusku_runtime::evaluate_with_prelude(&core_module, value_prelude).map_err(|d| vec![d])?;
+    let evaluated = if ambient.is_check_only {
+        Vec::new()
+    } else {
+        obfusku_runtime::evaluate_with_prelude(&core_module, value_prelude).map_err(|d| vec![d])?
+    };
 
     let types = export_types(&typed, true);
     let values = export_values(evaluated, true);

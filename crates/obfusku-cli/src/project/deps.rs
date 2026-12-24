@@ -326,7 +326,9 @@ impl Walker<'_> {
         Ok(dir)
     }
 
-    fn visit(&mut self, root: &Path) -> Result<(), Diagnostic> {
+    /// `confine` is the folder of the fetched package being walked, which its
+    /// path dependencies must stay in.
+    fn visit(&mut self, root: &Path, confine: Option<&Path>) -> Result<(), Diagnostic> {
         let root = root.canonicalize().map_err(|e| {
             host_error(format!(
                 "dependency root '{}' is not readable: {e}",
@@ -342,23 +344,34 @@ impl Walker<'_> {
         let manifest = load_manifest(&root)?;
         let mut roots = Vec::new();
         for dep in &manifest.dependencies {
+            let mut inner = confine.map(Path::to_path_buf);
             let dep_root = match &dep.source {
                 DependencySource::Path(p) => {
                     let candidate = root.join(p);
-                    candidate.canonicalize().map_err(|e| {
+                    let found = candidate.canonicalize().map_err(|e| {
                         host_error(format!(
                             "dependency '{}': path '{}' is not readable: {e}",
                             dep.name,
                             candidate.display()
                         ))
-                    })?
+                    })?;
+                    if confine.is_some_and(|c| !found.starts_with(c)) {
+                        return Err(host_error(format!(
+                            "dependency '{}': a fetched package cannot depend on a path outside \
+                             itself",
+                            dep.name
+                        )));
+                    }
+                    found
                 }
                 DependencySource::Git { url, reference } => {
-                    self.git_root(&dep.name, url, reference)?
+                    let dir = self.git_root(&dep.name, url, reference)?;
+                    inner = dir.canonicalize().ok();
+                    dir
                 }
             };
             roots.push(dep_root.canonicalize().unwrap_or(dep_root.clone()));
-            self.visit(&dep_root)?;
+            self.visit(&dep_root, inner.as_deref())?;
         }
         if !roots.is_empty() {
             self.deps_of.insert(root, roots);
@@ -378,7 +391,7 @@ pub fn load_packages(root: &Path) -> Result<Packages, Diagnostic> {
         deps_of: HashMap::new(),
         visited: HashSet::new(),
     };
-    walker.visit(root)?;
+    walker.visit(root, None)?;
     Ok(Packages::new(walker.deps_of))
 }
 
@@ -401,7 +414,7 @@ pub fn fetch(root: &Path, should_update: bool) -> Result<Vec<String>, Diagnostic
         deps_of: HashMap::new(),
         visited: HashSet::new(),
     };
-    walker.visit(root)?;
+    walker.visit(root, None)?;
     let state = walker.fetch.expect("fetch state set above");
     if state.pinned.is_empty() {
         let lock_path = root.join(LOCK_FILE_NAME);
@@ -473,5 +486,29 @@ mod tests {
         assert!(resolve_rev("u", &GitRef::Rev("abc".into())).is_err());
         let sha = "a".repeat(40);
         assert_eq!(resolve_rev("u", &GitRef::Rev(sha.clone())).unwrap(), sha);
+    }
+
+    #[test]
+    fn a_fetched_package_cannot_reach_outside_itself() {
+        let dir = scratch("confine");
+        let (package, private) = (dir.join("package"), dir.join("private"));
+        for d in [&package, &private] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        std::fs::write(
+            package.join("obfusku.toml"),
+            "format = 2\nentry = \"x\"\n[dependencies]\nz = { path = \"../private\" }\n",
+        )
+        .unwrap();
+        let mut walker = Walker {
+            lock: &[],
+            fetch: None,
+            deps_of: HashMap::new(),
+            visited: HashSet::new(),
+        };
+        let own = package.canonicalize().unwrap();
+        let e = walker.visit(&package, Some(&own)).unwrap_err();
+        assert!(e.message.contains("outside itself"), "{}", e.message);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

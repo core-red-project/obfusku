@@ -30,7 +30,7 @@ use super::registry::Registry;
 use obfusku_runtime::PMap;
 use obfusku_runtime::PVec;
 use obfusku_runtime::Value;
-use obfusku_runtime::eval::{Raised, apply_value};
+use obfusku_runtime::eval::{Raised, apply_two, apply_value};
 use obfusku_runtime::ops::cmp_total;
 use obfusku_typecheck::{Constraint, Prelude, Type, TypeVarId};
 use std::collections::HashMap;
@@ -137,8 +137,7 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         Rc::new(|a| {
             let mut acc = a[1].clone();
             for x in vec_from_list("⌽", &a[2])? {
-                let partial = apply_value(&a[0], acc)?;
-                acc = apply_value(&partial, x)?;
+                acc = apply_two(&a[0], acc, x)?;
             }
             Ok(acc)
         }),
@@ -231,8 +230,7 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         Rc::new(|a| {
             let mut acc = a[1].clone();
             for x in array_arg("⊞", &a[2])?.iter().cloned() {
-                let partial = apply_value(&a[0], acc)?;
-                acc = apply_value(&partial, x)?;
+                acc = apply_two(&a[0], acc, x)?;
             }
             Ok(acc)
         }),

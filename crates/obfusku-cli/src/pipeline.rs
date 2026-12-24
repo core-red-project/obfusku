@@ -63,7 +63,7 @@ pub fn run_file_with_args(
 
 /// Like [`check_source`], but resolves imports first — see [`run_file`].
 pub fn check_file(path: &Path) -> Result<Vec<Diagnostic>, Failure> {
-    check::check_entry(resolve_entry_point(path), &Host::default()).map(|c| c.warnings)
+    check::check_entry(resolve_entry_point(path), &Host::checking()).map(|c| c.warnings)
 }
 
 /// The `build` pipeline: identical to [`check_file`] except that the entry
@@ -71,7 +71,7 @@ pub fn check_file(path: &Path) -> Result<Vec<Diagnostic>, Failure> {
 /// certifies the Project as a valid, distributable Source Artifact
 /// (`ADR-017`); nothing is written.
 pub fn build_project(path: &Path) -> Result<Vec<Diagnostic>, Failure> {
-    check::check_entry(require_project_entry_point(path), &Host::default()).map(|c| c.warnings)
+    check::check_entry(require_project_entry_point(path), &Host::checking()).map(|c| c.warnings)
 }
 
 /// Diagnostics for `source` as the entry module of the Project containing
@@ -92,7 +92,7 @@ pub fn analyze_text(path: &Path, source: &str) -> (SourceMap, Vec<Diagnostic>) {
             return (source_map, vec![d]);
         }
     };
-    match check::check_text(source_map, source, &root, &Host::default()) {
+    match check::check_text(source_map, source, &root, &Host::checking()) {
         Ok(checked) => (checked.source_map, checked.warnings),
         Err((map, ds)) => (map, ds),
     }
@@ -185,5 +185,19 @@ mod tests {
                 .iter()
                 .any(|d| d.message.contains("called 'f' from here"))
         );
+    }
+
+    #[test]
+    fn checking_never_runs_imported_code() {
+        let s = Scratch::new();
+        s.write(
+            "helper.obk",
+            "x ≔⟳ 1\nboom ≔ ⌁↑⌬(\"ran.txt\", \"ran\")\n❧\n",
+        );
+        let main = s.write("main.obk", "⟲ helper\ny ≔ x\n❧\n");
+        check_file(&main).unwrap();
+        let (_, diags) = analyze_text(&main, "⟲ helper\ny ≔ x\n❧\n");
+        assert!(diags.is_empty(), "{diags:?}");
+        assert!(!s.root().join("ran.txt").exists());
     }
 }

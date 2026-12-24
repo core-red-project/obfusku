@@ -54,7 +54,7 @@ format-check:
 
 # Lint GitHub Actions workflows
 lint-workflows:
-    @command -v actionlint >/dev/null && actionlint .github/workflows/*.yml || true
+    @if command -v actionlint >/dev/null; then actionlint .github/workflows/*.yml; fi
 
 # Run the complete quality gate (non-mutating)
 check: format-check lint lint-shell lint-workflows typecheck test deny

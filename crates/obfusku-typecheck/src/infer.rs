@@ -39,10 +39,88 @@ pub use annotation::instantiate_core_type;
 use crate::adt::AdtRegistry;
 use crate::types::{Constraint, Scheme, Type, TypeVarId};
 use obfusku_diagnostics::{Diagnostic, Span};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// Names in scope, each with its type scheme.
-pub(crate) type TypeEnv = HashMap<String, Scheme>;
+///
+/// Top-level schemes with no free variables are kept apart and shared:
+/// generalizing never needs to look at them and entering a scope never copies
+/// them, so checking a module stays linear in its bindings.
+#[derive(Clone, Default)]
+pub(crate) struct TypeEnv {
+    closed: Rc<HashMap<String, Scheme>>,
+    /// Members of the recursive groups being inferred: shared too, since a
+    /// group can be every function of a module. Shadows `closed`.
+    group: Rc<HashMap<String, Scheme>>,
+    /// Everything else; shadows both.
+    open: HashMap<String, Scheme>,
+}
+
+impl TypeEnv {
+    pub(crate) fn new() -> Self {
+        TypeEnv::default()
+    }
+
+    /// Binds `name` in the current scope.
+    pub(crate) fn insert(&mut self, name: String, scheme: Scheme) {
+        self.open.insert(name, scheme);
+    }
+
+    /// Binds a member of a recursive group for the whole group.
+    pub(crate) fn insert_member(&mut self, name: String, scheme: Scheme) {
+        self.open.remove(&name);
+        Rc::make_mut(&mut self.group).insert(name, scheme);
+    }
+
+    /// Binds a top-level `name`. `scheme` must already be resolved.
+    pub(crate) fn insert_top(&mut self, name: String, scheme: Scheme) {
+        let mut free = HashSet::new();
+        scheme.ty.free_vars(&mut free);
+        if free.iter().all(|v| scheme.vars.contains(v)) {
+            self.open.remove(&name);
+            Rc::make_mut(&mut self.closed).insert(name, scheme);
+        } else {
+            self.open.insert(name, scheme);
+        }
+    }
+
+    pub(crate) fn get(&self, name: &str) -> Option<&Scheme> {
+        self.open
+            .get(name)
+            .or_else(|| self.group.get(name))
+            .or_else(|| self.closed.get(name))
+    }
+
+    /// The schemes that may mention a variable free in the environment.
+    pub(crate) fn open_schemes(&self) -> impl Iterator<Item = &Scheme> {
+        self.open.values().chain(self.group.values())
+    }
+}
+
+#[cfg(test)]
+mod env_tests {
+    use super::*;
+
+    fn scheme(ty: Type) -> Scheme {
+        Scheme::monomorphic(ty)
+    }
+
+    #[test]
+    fn a_later_binding_shadows_in_whichever_layer_it_lives() {
+        let mut env = TypeEnv::new();
+        env.insert_top("x".into(), scheme(Type::Int));
+        env.insert("x".into(), scheme(Type::Bool));
+        assert_eq!(env.get("x").map(|s| &s.ty), Some(&Type::Bool));
+        env.insert_member("x".into(), scheme(Type::Str));
+        assert_eq!(env.get("x").map(|s| &s.ty), Some(&Type::Str));
+        env.insert("x".into(), scheme(Type::Unit));
+        assert_eq!(env.get("x").map(|s| &s.ty), Some(&Type::Unit));
+        env.insert_top("x".into(), scheme(Type::Int));
+        env.insert_top("y".into(), scheme(Type::Var(TypeVarId(7))));
+        assert_eq!(env.open_schemes().count(), 2, "y and the group member");
+    }
+}
 
 /// The result of a typing rule: the answer, or every diagnostic it raised.
 pub(crate) type Infer<T> = Result<T, Vec<Diagnostic>>;

@@ -132,6 +132,7 @@ pub(super) fn check_text(
         values: values.clone(),
         type_decls: all_type_decls.clone(),
         packages: std::rc::Rc::new(packages),
+        is_check_only: host.is_check_only,
     };
     let (import_types, import_values, import_type_decls) = match modules::resolve_imports(
         &surface,

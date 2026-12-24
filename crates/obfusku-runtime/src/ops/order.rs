@@ -14,6 +14,28 @@ use std::cmp::Ordering;
 /// compare lexicographically with the shorter first.
 #[must_use]
 pub fn cmp_total(a: &Value, b: &Value) -> Ordering {
+    // A worklist, not recursion: data may nest deeper than the stack.
+    let mut rest = Vec::new();
+    let mut order = cmp_heads(a, b, &mut rest);
+    while order == Ordering::Equal {
+        order = match rest.pop() {
+            Some(Task::Pair(a, b)) => cmp_heads(&a, &b, &mut rest),
+            Some(Task::Settle(length)) => length,
+            None => break,
+        };
+    }
+    order
+}
+
+/// What is left to compare, the next on top.
+enum Task {
+    Pair(Value, Value),
+    /// The verdict of a sequence whose common prefix compared equal.
+    Settle(Ordering),
+}
+
+/// Orders two values as far as possible without their compound children.
+fn cmp_heads(a: &Value, b: &Value, rest: &mut Vec<Task>) -> Ordering {
     match (a, b) {
         (Value::Int(x), Value::Int(y)) => x.cmp(y),
         (Value::Real(x), Value::Real(y)) => match (x.is_nan(), y.is_nan()) {
@@ -26,27 +48,27 @@ pub fn cmp_total(a: &Value, b: &Value) -> Ordering {
         (Value::Bool(x), Value::Bool(y)) => x.cmp(y),
         (Value::Unit, Value::Unit) => Ordering::Equal,
         (Value::Adt(a), Value::Adt(b)) => {
-            let (ta, tb, aa, ab) = (&a.tag, &b.tag, &a.args, &b.args);
             // The same constructor (the common case when sorting) needs no
             // declaration-order lookup.
-            if ta == tb {
-                return cmp_seq(aa.iter(), ab.iter());
+            if a.tag == b.tag {
+                return cmp_seq(a.args.iter(), b.args.iter(), rest);
             }
-            variants::ordinal(ta)
-                .cmp(&variants::ordinal(tb))
-                .then_with(|| ta.cmp(tb))
+            variants::ordinal(&a.tag)
+                .cmp(&variants::ordinal(&b.tag))
+                .then_with(|| a.tag.cmp(&b.tag))
         }
-        (Value::Array(x), Value::Array(y)) => cmp_seq(x.iter(), y.iter()),
+        (Value::Array(x), Value::Array(y)) => cmp_seq(x.iter(), y.iter(), rest),
         (Value::Map(x), Value::Map(y)) => {
             let (ex, ey) = (x.entries(), y.entries());
             cmp_seq(
                 ex.iter().flat_map(|(k, v)| [k, v]),
                 ey.iter().flat_map(|(k, v)| [k, v]),
+                rest,
             )
         }
         (Value::Set(x), Value::Set(y)) => {
             let (ex, ey) = (x.entries(), y.entries());
-            cmp_seq(ex.iter().map(|(k, _)| k), ey.iter().map(|(k, _)| k))
+            cmp_seq(ex.iter().map(|(k, _)| k), ey.iter().map(|(k, _)| k), rest)
         }
         (Value::Bytes(x), Value::Bytes(y)) => x.cmp(y),
         // Unreachable through well-typed source (no order for functions or
@@ -55,22 +77,35 @@ pub fn cmp_total(a: &Value, b: &Value) -> Ordering {
     }
 }
 
-/// Lexicographic comparison, shorter first when one is a prefix.
+/// Lexicographic comparison, shorter first when one is a prefix. Leading
+/// scalars are settled on the spot, so flat data never allocates; from the
+/// first compound item on, pairs are queued.
 fn cmp_seq<'a>(
     mut a: impl Iterator<Item = &'a Value>,
     mut b: impl Iterator<Item = &'a Value>,
+    rest: &mut Vec<Task>,
 ) -> Ordering {
-    loop {
+    let mark = rest.len();
+    let length = loop {
         match (a.next(), b.next()) {
-            (None, None) => return Ordering::Equal,
-            (None, Some(_)) => return Ordering::Less,
-            (Some(_), None) => return Ordering::Greater,
-            (Some(x), Some(y)) => match cmp_total(x, y) {
-                Ordering::Equal => {}
-                other => return other,
-            },
+            (None, None) => break Ordering::Equal,
+            (None, Some(_)) => break Ordering::Less,
+            (Some(_), None) => break Ordering::Greater,
+            (Some(x), Some(y)) if rest.len() == mark && !x.is_compound() => {
+                let order = cmp_heads(x, y, rest);
+                if order != Ordering::Equal {
+                    return order;
+                }
+            }
+            (Some(x), Some(y)) => rest.push(Task::Pair(x.clone(), y.clone())),
         }
+    };
+    if rest.len() == mark {
+        return length;
     }
+    rest.push(Task::Settle(length));
+    rest[mark..].reverse();
+    Ordering::Equal
 }
 
 /// The ordering behind `<`, `>`, `≤`, `≥`.
@@ -208,5 +243,31 @@ mod tests {
             cmp_operator(&array(&[1]), &array(&[1])),
             Some(Ordering::Equal)
         );
+    }
+
+    #[test]
+    fn nesting_deeper_than_the_stack_compares_and_shows() {
+        let chain = |end: i64| (0..2_000_000).fold(int(end), |v, _| adt("N", vec![v, int(0)]));
+        let small = std::thread::Builder::new().stack_size(256 * 1024);
+        let done = small.spawn(move || {
+            let (a, b, c) = (chain(1), chain(1), chain(2));
+            assert_eq!(cmp_total(&a, &b), Ordering::Equal);
+            assert_eq!(cmp_total(&a, &c), Ordering::Less);
+            assert!(a.structural_eq(&b) && !a.structural_eq(&c));
+            assert!(crate::ops::show(&a).starts_with("N(N("));
+        });
+        done.unwrap().join().unwrap();
+    }
+
+    #[test]
+    fn an_earlier_field_decides_before_a_later_nested_one() {
+        let v = |first: i64, deep: i64| {
+            adt(
+                "P",
+                vec![adt("Q", vec![int(first)]), adt("Q", vec![int(deep)])],
+            )
+        };
+        assert_eq!(cmp_total(&v(1, 9), &v(2, 0)), Ordering::Less);
+        assert_eq!(cmp_total(&v(1, 0), &v(1, 9)), Ordering::Less);
     }
 }

@@ -27,6 +27,18 @@ pub(super) struct Host<'a> {
     pub capabilities: Option<Capabilities>,
     /// A bundle's embedded package graph; read from disk otherwise.
     pub packages: Option<Packages>,
+    /// Nothing will be evaluated (`check`, `build`, the language server).
+    pub is_check_only: bool,
+}
+
+impl Host<'_> {
+    /// The defaults for a command that only type-checks.
+    pub(super) fn checking() -> Self {
+        Host {
+            is_check_only: true,
+            ..Host::default()
+        }
+    }
 }
 
 /// An entry module taken through resolve → parse → import resolution →

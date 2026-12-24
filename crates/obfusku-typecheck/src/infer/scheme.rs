@@ -80,7 +80,7 @@ impl Checker {
         resolved.free_vars(&mut ty_vars);
 
         let mut env_vars = HashSet::new();
-        for scheme in env.values() {
+        for scheme in env.open_schemes() {
             let mut scheme_vars = HashSet::new();
             self.resolve(&scheme.ty).free_vars(&mut scheme_vars);
             env_vars.extend(scheme_vars.into_iter().filter(|v| !scheme.vars.contains(v)));

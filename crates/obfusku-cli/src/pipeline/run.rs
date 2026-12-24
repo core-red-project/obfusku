@@ -34,6 +34,7 @@ pub(crate) fn run_bundled(
             sources,
             capabilities,
             packages: Some(packages),
+            is_check_only: false,
         },
     )
 }

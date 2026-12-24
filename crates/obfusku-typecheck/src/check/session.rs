@@ -72,10 +72,10 @@ impl Session {
     /// to this checker's variables first (`ADR-001`).
     pub(super) fn new(registry: AdtRegistry, prelude: super::Prelude) -> Self {
         let mut checker = Checker::new(registry);
-        let env = prelude
-            .into_iter()
-            .map(|(name, scheme)| (name, checker.normalize_scheme(&scheme)))
-            .collect();
+        let mut env = TypeEnv::new();
+        for (name, scheme) in prelude {
+            env.insert_top(name, checker.normalize_scheme(&scheme));
+        }
         Session {
             checker,
             env,
@@ -136,8 +136,8 @@ impl Session {
             .generalize_value(&binding.value, &inferred, &self.env);
         let scheme = generalized
             .clone()
-            .unwrap_or_else(|| Scheme::monomorphic(inferred.clone()));
-        self.env.insert(binding.name.clone(), scheme);
+            .unwrap_or_else(|| Scheme::monomorphic(self.checker.resolve(&inferred)));
+        self.env.insert_top(binding.name.clone(), scheme);
         self.pending.push(Pending {
             name: binding.name.clone(),
             is_exported: binding.is_exported,

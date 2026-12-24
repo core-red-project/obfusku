@@ -10,7 +10,7 @@ use crate::project::exports::{export_types, export_values};
 use crate::report::render;
 use crate::stdlib;
 use obfusku_core::ast::{BindingGroup, Expr, TypeDecl};
-use obfusku_diagnostics::{Diagnostic, SourceMap};
+use obfusku_diagnostics::{Diagnostic, SourceMap, Span};
 use obfusku_runtime::Value;
 use obfusku_typecheck::Prelude;
 use std::collections::{HashMap, HashSet};
@@ -31,6 +31,9 @@ pub struct ReplSession {
     /// `MutRead`/`MutRebind`, as it would inside one file, instead of a bare
     /// `Var` that would use the raw cell where its element type is expected.
     mut_names: HashSet<String>,
+    /// Names bound by accepted lines, so binding one again is reported as
+    /// that rather than as a clash with the ambient prelude.
+    own_names: HashSet<String>,
 }
 
 impl ReplSession {
@@ -47,6 +50,7 @@ impl ReplSession {
             value_prelude,
             type_decls,
             mut_names: HashSet::new(),
+            own_names: HashSet::new(),
         })
     }
 
@@ -66,6 +70,18 @@ impl ReplSession {
             &self.mut_names,
             &self.type_decls,
         )?;
+        let again: Vec<Diagnostic> = core_module
+            .all_bindings()
+            // Synthesized bindings repeat on every line and have no span.
+            .filter(|b| b.span != Span::default() && self.own_names.contains(&b.name))
+            .map(|b| {
+                let message = format!("'{}' is already bound earlier in this session", b.name);
+                Diagnostic::error(message, b.span)
+            })
+            .collect();
+        if !again.is_empty() {
+            return Err(again);
+        }
         let typed = obfusku_typecheck::check_with_prelude_and_types(
             &core_module,
             self.type_prelude.clone(),
@@ -77,6 +93,8 @@ impl ReplSession {
 
         // Nothing below can fail, so the session only changes on success.
         let last = bindings.last().map_or(Value::Unit, |(_, _, v)| v.clone());
+        self.own_names
+            .extend(core_module.all_bindings().map(|b| b.name.clone()));
         self.type_prelude.extend(export_types(&typed, false));
         self.value_prelude.extend(export_values(bindings, false));
         for group in &core_module.bindings {
@@ -132,6 +150,18 @@ mod tests {
         let mut s = ReplSession::new().unwrap();
         s.submit("Pair ≔ { Pair(⟁, ⟁) }").unwrap();
         assert!(s.submit("p ≔ Pair(1, 2)").is_ok());
+    }
+
+    #[test]
+    fn binding_a_name_twice_says_it_is_the_sessions_own() {
+        let mut s = ReplSession::new().unwrap();
+        s.submit("x ≔ 1").unwrap();
+        let ds = s.submit("x ≔ 2").unwrap_err();
+        assert!(
+            ds[0].message.contains("in this session"),
+            "{}",
+            ds[0].message
+        );
     }
 
     #[test]

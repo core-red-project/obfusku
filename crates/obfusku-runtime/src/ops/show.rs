@@ -2,18 +2,39 @@
 
 use crate::value::Value;
 use crate::variants;
+use std::borrow::Cow;
 use std::fmt::Write as _;
 
 /// Renders `v` the way a program would write it.
 ///
 /// Used for `show`, for the REPL, and for the "uncaught exception: …"
-/// message, so all three agree. Lists print as nested `⁝` constructors, built
-/// iteratively so a long list cannot overflow the stack.
+/// message, so all three agree. Works from a list of pending parts, so data
+/// nested deeper than the stack still renders.
 #[must_use]
 pub fn show(v: &Value) -> String {
     let mut out = String::new();
-    show_into(v, &mut out);
+    // The next part to write is on top.
+    let mut pending = vec![Part::Value(v.clone())];
+    while let Some(part) = pending.pop() {
+        match part {
+            Part::Text(text) => out.push_str(&text),
+            Part::Value(value) => {
+                let mark = pending.len();
+                open(&value, &mut out, &mut pending);
+                pending[mark..].reverse();
+            }
+        }
+    }
     out
+}
+
+enum Part {
+    Value(Value),
+    Text(Cow<'static, str>),
+}
+
+fn text(s: &'static str) -> Part {
+    Part::Text(Cow::Borrowed(s))
 }
 
 fn escape(s: &str, out: &mut String) {
@@ -33,16 +54,17 @@ fn escape(s: &str, out: &mut String) {
 }
 
 /// Comma-separated values.
-fn show_seq<'a>(items: impl Iterator<Item = &'a Value>, out: &mut String) {
+fn queue_seq<'a>(items: impl Iterator<Item = &'a Value>, pending: &mut Vec<Part>) {
     for (i, x) in items.enumerate() {
         if i > 0 {
-            out.push_str(", ");
+            pending.push(text(", "));
         }
-        show_into(x, out);
+        pending.push(Part::Value(x.clone()));
     }
 }
 
-fn show_into(v: &Value, out: &mut String) {
+/// Writes what `v` starts with and queues the rest, in reading order.
+fn open(v: &Value, out: &mut String, pending: &mut Vec<Part>) {
     match v {
         Value::Int(i) => out.push_str(&i.to_string()),
         Value::Real(r) if r.is_nan() => out.push_str("NaN"),
@@ -58,30 +80,27 @@ fn show_into(v: &Value, out: &mut String) {
         Value::Native(f) => drop(write!(out, "<native {}>", f.name)),
         Value::Cell(c) => {
             out.push_str("˚(");
-            show_into(&c.borrow(), out);
-            out.push(')');
+            pending.extend([Part::Value(c.borrow().clone()), text(")")]);
         }
         Value::Array(a) => {
             out.push('[');
-            show_seq(a.iter(), out);
-            out.push(']');
+            queue_seq(a.iter(), pending);
+            pending.push(text("]"));
         }
         Value::Map(m) => {
             out.push_str("Map[");
-            for (i, (k, val)) in m.entries().iter().enumerate() {
+            for (i, (k, val)) in m.entries().into_iter().enumerate() {
                 if i > 0 {
-                    out.push_str(", ");
+                    pending.push(text(", "));
                 }
-                show_into(k, out);
-                out.push_str(" ↦ ");
-                show_into(val, out);
+                pending.extend([Part::Value(k), text(" ↦ "), Part::Value(val)]);
             }
-            out.push(']');
+            pending.push(text("]"));
         }
         Value::Set(s) => {
             out.push_str("Set[");
-            show_seq(s.entries().iter().map(|(k, _)| k), out);
-            out.push(']');
+            queue_seq(s.entries().iter().map(|(k, _)| k), pending);
+            pending.push(text("]"));
         }
         Value::Bytes(b) => {
             out.push_str("⌭\"");
@@ -90,23 +109,12 @@ fn show_into(v: &Value, out: &mut String) {
             }
             out.push('"');
         }
-        Value::Adt(adt) => show_adt(v, &adt.tag, &adt.args, out),
+        Value::Adt(adt) => open_adt(&adt.tag, &adt.args, out, pending),
     }
 }
 
-/// The tag of the list constructor.
-const CONS: &str = "⁝";
-
-fn is_cons(tag: &str, args: &[Value]) -> bool {
-    tag == CONS && args.len() == 2
-}
-
-/// A constructor application: a list spine, a record, or a plain `Tag(args)`.
-fn show_adt(v: &Value, tag: &str, args: &[Value], out: &mut String) {
-    if is_cons(tag, args) {
-        show_list(v, out);
-        return;
-    }
+/// A constructor application: a record, or a plain `Tag(args)`.
+fn open_adt(tag: &str, args: &[Value], out: &mut String, pending: &mut Vec<Part>) {
     out.push_str(tag);
     if args.is_empty() {
         return;
@@ -116,41 +124,19 @@ fn show_adt(v: &Value, tag: &str, args: &[Value], out: &mut String) {
             out.push_str(" { ");
             for (i, (name, arg)) in names.iter().zip(args).enumerate() {
                 if i > 0 {
-                    out.push_str(" ⟢ ");
+                    pending.push(text(" ⟢ "));
                 }
-                out.push_str(name);
-                out.push_str(": ");
-                show_into(arg, out);
+                pending.push(Part::Text(Cow::Owned(format!("{name}: "))));
+                pending.push(Part::Value(arg.clone()));
             }
-            out.push_str(" }");
+            pending.push(text(" }"));
         }
         _ => {
             out.push('(');
-            show_seq(args.iter(), out);
-            out.push(')');
+            queue_seq(args.iter(), pending);
+            pending.push(text(")"));
         }
     }
-}
-
-/// `⁝(a, ⁝(b, ∅))`, walking the spine in a loop instead of recursing so the
-/// depth is the list's length only in the closing parentheses.
-fn show_list(list: &Value, out: &mut String) {
-    let mut depth = 0;
-    let mut current = list.clone();
-    while let Value::Adt(adt) = &current {
-        let args = &adt.args;
-        if !is_cons(&adt.tag, args) {
-            break;
-        }
-        out.push_str("⁝(");
-        show_into(&args[0], out);
-        out.push_str(", ");
-        depth += 1;
-        let next = args[1].clone();
-        current = next;
-    }
-    show_into(&current, out);
-    out.push_str(&")".repeat(depth));
 }
 
 #[cfg(test)]

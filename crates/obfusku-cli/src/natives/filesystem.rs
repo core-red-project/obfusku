@@ -23,6 +23,8 @@ use super::marshal::{
 };
 use super::registry::{Impl, Registry};
 use super::streams::epoch_millis;
+use crate::project::deps::LOCK_FILE_NAME;
+use crate::project::manifest::MANIFEST_FILE_NAME;
 use obfusku_runtime::Value;
 use obfusku_runtime::eval::Raised;
 use obfusku_typecheck::Type;
@@ -43,6 +45,10 @@ pub fn escapes_root_via_symlink(root_canonical: &Path, resolved: &Path) -> bool 
     loop {
         if let Ok(real) = probe.canonicalize() {
             return !real.starts_with(root_canonical);
+        }
+        // A link that does not resolve still redirects a write.
+        if probe.symlink_metadata().is_ok_and(|m| m.is_symlink()) {
+            return true;
         }
         if !probe.pop() {
             return false;
@@ -95,6 +101,25 @@ fn within(root: &Path, op: &str, v: &Value) -> Result<PathBuf, Raised> {
     })
 }
 
+/// [`within`] for a path about to be changed. The manifest and the lock file
+/// decide what a program may do, so a program may not write them.
+fn writable(root: &Path, op: &str, v: &Value) -> Result<PathBuf, Raised> {
+    let path = within(root, op, v)?;
+    let protected = |p: &Path| {
+        p.file_name().is_some_and(|n| {
+            n.eq_ignore_ascii_case(MANIFEST_FILE_NAME) || n.eq_ignore_ascii_case(LOCK_FILE_NAME)
+        })
+    };
+    // The canonical form catches a link pointing at one of them.
+    if protected(&path) || path.canonicalize().is_ok_and(|real| protected(&real)) {
+        return Err(Raised(failure(
+            "PermissionDenied",
+            &format!("{op}: a program may not change its manifest or lock file"),
+        )));
+    }
+    Ok(path)
+}
+
 /// A one-path native: resolves argument 0, runs `op`, maps OS errors.
 /// `label` names the operation in error messages.
 fn on_path(
@@ -113,11 +138,17 @@ fn on_path(
 fn on_two_paths(
     root: &Rc<PathBuf>,
     label: &'static str,
+    moves: bool,
     op: fn(&Path, &Path) -> std::io::Result<()>,
 ) -> Impl {
     let root = Rc::clone(root);
     Rc::new(move |a| {
-        let (from, to) = (within(&root, label, &a[0])?, within(&root, label, &a[1])?);
+        let from = if moves {
+            writable(&root, label, &a[0])?
+        } else {
+            within(&root, label, &a[0])?
+        };
+        let to = writable(&root, label, &a[1])?;
         op(&from, &to).map_err(|e| io_fail(label, &e))?;
         Ok(Value::Unit)
     })
@@ -144,7 +175,7 @@ pub fn load(root: &Rc<PathBuf>) -> Natives {
         str2_to(Type::Unit),
         2,
         Rc::new(move |a| {
-            let path = within(&write_root, "writeFile", &a[0])?;
+            let path = writable(&write_root, "writeFile", &a[0])?;
             let content = str_arg("writeFile", &a[1])?;
             std::fs::write(&path, content).map_err(|e| io_fail("writeFile", &e))?;
             Ok(Value::Unit)
@@ -156,7 +187,7 @@ pub fn load(root: &Rc<PathBuf>) -> Natives {
         str2_to(Type::Unit),
         2,
         Rc::new(move |a| {
-            let path = within(&append_root, "⌁⊕⌬", &a[0])?;
+            let path = writable(&append_root, "⌁⊕⌬", &a[0])?;
             let text = str_arg("⌁⊕⌬", &a[1])?;
             std::fs::OpenOptions::new()
                 .create(true)
@@ -167,25 +198,30 @@ pub fn load(root: &Rc<PathBuf>) -> Natives {
             Ok(Value::Unit)
         }),
     );
+    let remove_root = Rc::clone(root);
     r.add_mono(
         "⌁⊖⌬",
         str_to(Type::Unit),
         1,
-        on_path(root, "⌁⊖⌬", |p| {
-            std::fs::remove_file(p).map(|()| Value::Unit)
+        Rc::new(move |a| {
+            let path = writable(&remove_root, "⌁⊖⌬", &a[0])?;
+            std::fs::remove_file(path).map_err(|e| io_fail("⌁⊖⌬", &e))?;
+            Ok(Value::Unit)
         }),
     );
     r.add_mono(
         "⌁⇄⌬",
         str2_to(Type::Unit),
         2,
-        on_two_paths(root, "⌁⇄⌬", |from, to| std::fs::rename(from, to)),
+        on_two_paths(root, "⌁⇄⌬", true, |from, to| {
+            std::fs::rename(from, to)
+        }),
     );
     r.add_mono(
         "⌁⧉⌬",
         str2_to(Type::Unit),
         2,
-        on_two_paths(root, "⌁⧉⌬", |from, to| {
+        on_two_paths(root, "⌁⧉⌬", false, |from, to| {
             std::fs::copy(from, to).map(|_| ())
         }),
     );
@@ -274,7 +310,7 @@ pub fn load(root: &Rc<PathBuf>) -> Natives {
         func(Type::Str, func(bytes_type(), Type::Unit)),
         2,
         Rc::new(move |a| {
-            let path = within(&bytes_root, "⌁↑⌭", &a[0])?;
+            let path = writable(&bytes_root, "⌁↑⌭", &a[0])?;
             std::fs::write(&path, bytes_arg("⌁↑⌭", &a[1])?).map_err(|e| io_fail("⌁↑⌭", &e))?;
             Ok(Value::Unit)
         }),
@@ -348,6 +384,39 @@ mod tests {
             s.root(),
             &s.root().join("plain/new.txt")
         ));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_dangling_link_cannot_be_written_through() {
+        let outside = Scratch::new();
+        let s = Scratch::new();
+        let target = outside.root().join("new.txt");
+        std::os::unix::fs::symlink(&target, s.root().join("link")).unwrap();
+        assert!(call(&fs(s.root()), "⌁↑⌬", &["link", "x"]).is_err());
+        assert!(!target.exists());
+    }
+
+    #[test]
+    fn a_program_cannot_change_its_manifest_or_lock_file() {
+        let s = Scratch::new();
+        s.write("obfusku.toml", "keep");
+        s.write("a.txt", "a");
+        let n = fs(s.root());
+        for (op, args) in [
+            ("⌁↑⌬", &["obfusku.toml", "x"][..]),
+            ("⌁⊕⌬", &["Obfusku.Toml", "x"]),
+            ("⌁⊖⌬", &["obfusku.toml"]),
+            ("⌁⇄⌬", &["obfusku.toml", "b.txt"]),
+            ("⌁⧉⌬", &["a.txt", "obfusku.lock"]),
+        ] {
+            assert!(call(&n, op, args).is_err(), "{op} {args:?}");
+        }
+        assert_eq!(
+            std::fs::read_to_string(s.root().join("obfusku.toml")).unwrap(),
+            "keep"
+        );
+        call(&n, "⌁⧉⌬", &["obfusku.toml", "copy.txt"]).unwrap();
     }
 
     #[test]

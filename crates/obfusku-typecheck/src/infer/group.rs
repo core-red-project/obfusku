@@ -45,7 +45,7 @@ impl Checker {
 
         let mut group_env = env.clone();
         for (member, slot) in members.iter().zip(&slots) {
-            group_env.insert(member.name.clone(), Scheme::monomorphic(slot.clone()));
+            group_env.insert_member(member.name.clone(), Scheme::monomorphic(slot.clone()));
         }
 
         let mut inferred = Vec::with_capacity(members.len());

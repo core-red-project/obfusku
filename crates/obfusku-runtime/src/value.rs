@@ -206,40 +206,77 @@ impl Value {
     /// ordering operators, so `≡` is an equivalence relation.
     #[must_use]
     pub fn structural_eq(&self, other: &Value) -> bool {
-        match (self, other) {
-            (Value::Int(a), Value::Int(b)) => a == b,
-            (Value::Real(a), Value::Real(b)) => a == b || (a.is_nan() && b.is_nan()),
-            (Value::Str(a), Value::Str(b)) => a == b,
-            (Value::Bool(a), Value::Bool(b)) => a == b,
-            (Value::Unit, Value::Unit) => true,
-            (Value::Cell(a), Value::Cell(b)) => Rc::ptr_eq(a, b),
-            (Value::Adt(a), Value::Adt(b)) => {
-                a.tag == b.tag
-                    && a.args.len() == b.args.len()
-                    && a.args.iter().zip(&b.args).all(|(x, y)| x.structural_eq(y))
-            }
-            (Value::Array(a), Value::Array(b)) => {
-                a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.structural_eq(y))
-            }
-            (Value::Map(a), Value::Map(b)) => {
-                let (ea, eb) = (a.entries(), b.entries());
-                ea.len() == eb.len()
-                    && ea
-                        .iter()
-                        .zip(eb.iter())
-                        .all(|((k1, v1), (k2, v2))| k1.structural_eq(k2) && v1.structural_eq(v2))
-            }
-            (Value::Set(a), Value::Set(b)) => {
-                let (ea, eb) = (a.entries(), b.entries());
-                ea.len() == eb.len()
-                    && ea
-                        .iter()
-                        .zip(eb.iter())
-                        .all(|((k1, _), (k2, _))| k1.structural_eq(k2))
-            }
-            (Value::Bytes(a), Value::Bytes(b)) => a == b,
-            _ => false,
+        // A worklist, not recursion: data may nest deeper than the stack.
+        let mut rest = Vec::new();
+        if !eq_heads(self, other, &mut rest) {
+            return false;
         }
+        while let Some((a, b)) = rest.pop() {
+            if !eq_heads(&a, &b, &mut rest) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+/// Compares everything but the compound children, which are queued on `rest`.
+fn eq_heads(a: &Value, b: &Value, rest: &mut Vec<(Value, Value)>) -> bool {
+    match (a, b) {
+        (Value::Int(a), Value::Int(b)) => a == b,
+        (Value::Real(a), Value::Real(b)) => a == b || (a.is_nan() && b.is_nan()),
+        (Value::Str(a), Value::Str(b)) => a == b,
+        (Value::Bool(a), Value::Bool(b)) => a == b,
+        (Value::Unit, Value::Unit) => true,
+        (Value::Cell(a), Value::Cell(b)) => Rc::ptr_eq(a, b),
+        (Value::Adt(a), Value::Adt(b)) => {
+            a.tag == b.tag && a.args.len() == b.args.len() && eq_items(&*a.args, &*b.args, rest)
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && eq_items(a.iter(), b.iter(), rest)
+        }
+        (Value::Set(a), Value::Set(b)) => {
+            let (ea, eb) = (a.entries(), b.entries());
+            ea.len() == eb.len()
+                && eq_items(ea.iter().map(|(k, _)| k), eb.iter().map(|(k, _)| k), rest)
+        }
+        (Value::Map(a), Value::Map(b)) => {
+            let (ea, eb) = (a.entries(), b.entries());
+            ea.len() == eb.len()
+                && eq_items(
+                    ea.iter().flat_map(|(k, v)| [k, v]),
+                    eb.iter().flat_map(|(k, v)| [k, v]),
+                    rest,
+                )
+        }
+        (Value::Bytes(a), Value::Bytes(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// Scalars are compared on the spot, so flat data never allocates.
+fn eq_items<'a>(
+    a: impl IntoIterator<Item = &'a Value>,
+    b: impl IntoIterator<Item = &'a Value>,
+    rest: &mut Vec<(Value, Value)>,
+) -> bool {
+    a.into_iter().zip(b).all(|(x, y)| {
+        if x.is_compound() {
+            rest.push((x.clone(), y.clone()));
+            true
+        } else {
+            eq_heads(x, y, rest)
+        }
+    })
+}
+
+impl Value {
+    /// Whether comparing this value means visiting other values.
+    pub(crate) fn is_compound(&self) -> bool {
+        matches!(
+            self,
+            Value::Adt(_) | Value::Array(_) | Value::Map(_) | Value::Set(_)
+        )
     }
 }
 

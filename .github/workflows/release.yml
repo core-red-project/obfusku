@@ -104,7 +104,7 @@ jobs:
           VERSION: ${{ needs.verify-version.outputs.version }}
         run: |
           set -euo pipefail
-          (cd dist && sha256sum * > SHA256SUMS)
+          (cd dist && sha256sum -- * > SHA256SUMS)
           just changelog
       - name: Create GitHub release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
