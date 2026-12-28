@@ -2,12 +2,13 @@
 name = "obfusku-lsp"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 description = "Language Server Protocol implementation for Obfusku — analysis is the CLI pipeline (obfusku-cli), so editor and `obfusku check` agree."
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
-readme = "../../README.md"
+documentation.workspace = true
+readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
 

@@ -208,7 +208,7 @@ mod tests {
         let mut env = TypeEnv::new();
         env.insert("x".into(), Scheme::monomorphic(v.clone()));
         let scheme = c.generalize(&Type::function(v.clone(), v), &env);
-        assert!(scheme.vars.is_empty());
+        assert_eq!(scheme.vars.len(), 0);
     }
 
     #[test]
@@ -231,7 +231,7 @@ mod tests {
         let mut env = TypeEnv::new();
         env.insert("x".into(), Scheme::monomorphic(outer));
         let scheme = c.generalize(&inner, &env);
-        assert!(scheme.constraints.is_empty());
+        assert_eq!(scheme.constraints.len(), 0);
         assert_eq!(c.obligations.len(), 1);
     }
 

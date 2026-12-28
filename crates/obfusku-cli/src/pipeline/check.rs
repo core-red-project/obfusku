@@ -121,14 +121,14 @@ pub(super) fn check_text(
         Ok(p) => p,
         Err(d) => return Err((source_map, vec![d])),
     };
-    let denied = caps.map(|c| capability::denied(&c)).unwrap_or_default();
+    let denied = caps.map_or_default(|c| capability::denied(&c));
     capability::deny_natives(&denied, &mut values);
     // Workers of `⇶` get the same natives, under the same grants.
     let (root, args) = (fs_root.to_path_buf(), host.args.to_vec());
     obfusku_runtime::set_host(std::sync::Arc::new(move || {
         let (_, mut values) = natives::load(Some(&root), &args);
         capability::deny_natives(
-            &caps.map(|c| capability::denied(&c)).unwrap_or_default(),
+            &caps.map_or_default(|c| capability::denied(&c)),
             &mut values,
         );
         values

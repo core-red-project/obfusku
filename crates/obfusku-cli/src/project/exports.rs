@@ -112,6 +112,6 @@ mod tests {
     fn a_monomorphic_binding_becomes_a_variable_free_scheme() {
         let typed = checked("a ≔⟳ 1\n❧\n");
         let scheme = scheme_of(&typed.bindings.iter().find(|b| b.name == "a").unwrap().ty);
-        assert!(scheme.vars.is_empty());
+        assert_eq!(scheme.vars, [] as [obfusku_typecheck::TypeVarId; 0]);
     }
 }

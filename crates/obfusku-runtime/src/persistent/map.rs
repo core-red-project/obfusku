@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 use std::rc::Rc;
 
 /// One AVL node. `height` drives balancing and `size` makes `len` O(1).
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Node {
     key: Value,
     val: Value,
@@ -104,25 +104,29 @@ fn balance(key: Value, val: Value, left: Link, right: Link) -> Rc<Node> {
     }
 }
 
-/// Path-copying insert; an equal key replaces its entry.
-fn insert(link: &Link, key: Value, val: Value) -> Rc<Node> {
-    match link {
-        None => node(key, val, None, None),
-        Some(n) => match cmp_total(&key, &n.key) {
-            Ordering::Less => balance(
-                n.key.clone(),
-                n.val.clone(),
-                Some(insert(&n.left, key, val)),
-                n.right.clone(),
-            ),
-            Ordering::Greater => balance(
-                n.key.clone(),
-                n.val.clone(),
-                n.left.clone(),
-                Some(insert(&n.right, key, val)),
-            ),
-            Ordering::Equal => node(key, val, n.left.clone(), n.right.clone()),
-        },
+/// Inserts below `link`, copying only the nodes another map shares; an equal
+/// key replaces its entry.
+fn insert(link: &mut Link, key: Value, val: Value) {
+    let Some(shared) = link else {
+        *link = Some(node(key, val, None, None));
+        return;
+    };
+    let n = Rc::make_mut(shared);
+    match cmp_total(&key, &n.key) {
+        Ordering::Less => insert(&mut n.left, key, val),
+        Ordering::Greater => insert(&mut n.right, key, val),
+        Ordering::Equal => {
+            n.key = key;
+            n.val = val;
+            return;
+        }
+    }
+    let (hl, hr) = (height(&n.left), height(&n.right));
+    if hl.abs_diff(hr) <= 1 {
+        n.height = 1 + hl.max(hr);
+        n.size = 1 + size(&n.left) + size(&n.right);
+    } else {
+        *shared = balance(n.key.clone(), n.val.clone(), n.left.take(), n.right.take());
     }
 }
 
@@ -234,12 +238,11 @@ impl PMap {
         None
     }
 
-    /// A copy with `key` bound to `val`, replacing any earlier binding.
+    /// This map with `key` bound to `val`, replacing any earlier binding.
     #[must_use]
-    pub fn insert(&self, key: Value, val: Value) -> PMap {
-        PMap {
-            root: Some(insert(&self.root, key, val)),
-        }
+    pub fn insert(mut self, key: Value, val: Value) -> PMap {
+        insert(&mut self.root, key, val);
+        self
     }
 
     /// A copy without `key`; the same map if it was absent.

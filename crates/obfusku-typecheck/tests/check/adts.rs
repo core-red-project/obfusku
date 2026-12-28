@@ -28,7 +28,7 @@ fn nullary_constructor_has_the_adt_type_directly_no_function_wrapper() {
     // None : ∀t. Option<t> — a polymorphic *value*, not a function.
     match &typed.bindings.iter().find(|b| b.name == "n").unwrap().ty {
         TypeResult::Polymorphic(scheme) => {
-            assert!(!scheme.vars.is_empty());
+            assert_ne!(scheme.vars, [] as [obfusku_typecheck::TypeVarId; 0]);
             assert!(matches!(scheme.ty, obfusku_typecheck::Type::Adt(ref n, _) if n == "Option"));
         }
         other => panic!("expected 'n' to be polymorphic (via None), got {other:?}"),

@@ -36,4 +36,4 @@ Obfusku is an esoteric programming language with symbolic semantic primacy, curr
 - **Zero Unsafe Code**: The entire workspace forbids `unsafe` code (`unsafe_code = "forbid"`).
 - **Constant Stack Depth**: Recursive tail calls must execute in O(1) stack space.
 - **Strict Determinism**: Formatter and evaluation semantics must yield byte-for-byte deterministic output across platforms.
-- **Toolchain Baseline**: Rust 2024 edition, MSRV 1.93.
+- **Toolchain Baseline**: Rust 2024 edition, MSRV 1.101.

@@ -17,6 +17,7 @@ mod access;
 mod arith;
 pub(crate) mod code;
 pub(crate) mod context;
+mod last_use;
 mod lower;
 mod raise;
 mod vm;

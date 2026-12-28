@@ -147,16 +147,13 @@ pub(super) fn apply(fv: &Value, a: Value) -> EvalResult {
         Value::Closure(c) if c.proto.arity as usize == c.args.len() + 1 => enter(c, [a]),
         Value::Closure(c) => Ok(partial(c, &[a])),
         Value::Native(n) if n.arity as usize > n.args.len() + 1 => Ok(partial_native(n, &[a])),
-        Value::Native(n) if n.args.is_empty() => call_native(
-            n,
-            std::slice::from_ref(&a),
-            context::outer().0,
-            Span::default(),
-        ),
+        Value::Native(n) if n.args.is_empty() => {
+            call_native(n, &mut [a], context::outer().0, Span::default())
+        }
         Value::Native(n) => {
             let mut args = n.args.clone();
             args.push(a);
-            call_native(n, &args, context::outer().0, Span::default())
+            call_native(n, &mut args, context::outer().0, Span::default())
         }
         other => Err(not_a_function(other, Span::default())),
     }
@@ -185,7 +182,11 @@ macro_rules! int_op {
             _ => None,
         };
         match fast {
-            Some(n) => reg!($vm, $f, $dst) = Value::Int(n),
+            // Overwriting an integer in place skips the drop of what was there.
+            Some(n) => match &mut reg!($vm, $f, $dst) {
+                Value::Int(slot) => *slot = n,
+                other => *other = Value::Int(n),
+            },
             None => {
                 let lhs = reg!($vm, $f, $a).clone();
                 let out = eval_binop($op, lhs, $rhs.clone(), $f.proto.spans[$f.pc - 1])?;
@@ -242,7 +243,7 @@ fn member(group: &Rc<Group>, i: usize) -> Value {
     }))
 }
 
-fn call_native(f: &NativeFn, args: &[Value], depth: usize, span: Span) -> EvalResult {
+fn call_native(f: &NativeFn, args: &mut [Value], depth: usize, span: Span) -> EvalResult {
     let inside = depth + NATIVE_DEPTH_COST;
     let before = context::outer();
     if inside > context::limit() || before.1 >= MAX_NATIVE_NESTING {
@@ -425,13 +426,14 @@ impl Vm {
                     let value = partial_native(n, &self.stack[at + 1..at + 1 + argc]);
                     return self.deliver(f, value, dst);
                 }
-                let given = &self.stack[at + 1..at + 1 + missing];
+                let depth = self.depth();
+                let given = &mut self.stack[at + 1..at + 1 + missing];
                 let out = if n.args.is_empty() {
-                    call_native(n, given, self.depth(), span)
+                    call_native(n, given, depth, span)
                 } else {
                     let mut args = n.args.clone();
                     args.extend_from_slice(given);
-                    call_native(n, &args, self.depth(), span)
+                    call_native(n, &mut args, depth, span)
                 }
                 .inspect_err(|_| mark_raise(span))?;
                 if argc > missing {
@@ -446,6 +448,73 @@ impl Vm {
             }
             other => Err(not_a_function(other, span)),
         }
+    }
+
+    /// Calls top-level `g` with the `argc` values after `base`, entering a
+    /// plain function of that arity without copying its closure.
+    fn call_global(
+        &mut self,
+        f: &mut Frame,
+        g: u32,
+        base: Reg,
+        argc: u32,
+        dst: Option<usize>,
+    ) -> Result<Option<Value>, Raised> {
+        let span = f.proto.spans[f.pc - 1];
+        let at = f.base + base as usize;
+        let cell = &f.proto.globals[g as usize];
+        let value = cell.value.borrow();
+        let plain = match value.as_ref() {
+            Some(Value::Closure(c))
+                if c.args.is_empty() && c.group.is_none() && c.proto.arity == argc =>
+            {
+                Some(c)
+            }
+            _ => None,
+        };
+        let Some(c) = plain else {
+            let Some(callee) = value.clone() else {
+                let message = format!("unbound variable '{}'", cell.name);
+                return Err(Raised(err_value(span, message)));
+            };
+            drop(value);
+            self.stack[at] = callee;
+            return self.call(f, at, argc as usize, dst, span);
+        };
+        // Self-recursion keeps the frame's own code and captures.
+        let same = Rc::ptr_eq(&c.proto, &f.proto) && Rc::ptr_eq(&c.captured, &f.captured);
+        if same && dst.is_none() {
+            drop(value);
+            self.slide(at + 1, f.base, argc as usize);
+            f.pc = 0;
+            f.group = None;
+            f.call_site = Some(span);
+            return Ok(None);
+        }
+        let (proto, captured) = (Rc::clone(&c.proto), Rc::clone(&c.captured));
+        drop(value);
+        if let Some(dst) = dst {
+            let next = Frame {
+                proto,
+                pc: 0,
+                base: at + 1,
+                captured,
+                group: None,
+                dst,
+                then: Vec::new(),
+                call_site: Some(span),
+            };
+            self.push(f, next)?;
+        } else {
+            self.slide(at + 1, f.base, argc as usize);
+            self.reserve(f.base + proto.registers as usize);
+            f.proto = proto;
+            f.pc = 0;
+            f.captured = captured;
+            f.group = None;
+            f.call_site = Some(span);
+        }
+        Ok(None)
     }
 
     /// The result of a call that needed no frame.
@@ -472,6 +541,10 @@ impl Vm {
             match op {
                 Op::Move { dst, src } => {
                     let v = reg!(self, f, src).clone();
+                    reg!(self, f, dst) = v;
+                }
+                Op::Take { dst, src } => {
+                    let v = std::mem::replace(&mut reg!(self, f, src), Value::Unit);
                     reg!(self, f, dst) = v;
                 }
                 Op::Int { dst, value } => reg!(self, f, dst) = Value::Int(i64::from(value)),
@@ -537,6 +610,17 @@ impl Vm {
                         return Ok(v);
                     }
                 }
+                Op::CallGlobal { dst, g, base, argc } => {
+                    let dst = f.base + dst as usize;
+                    if let Some(v) = self.call_global(f, g, base, argc, Some(dst))? {
+                        return Ok(v);
+                    }
+                }
+                Op::TailGlobal { g, base, argc } => {
+                    if let Some(v) = self.call_global(f, g, base, argc, None)? {
+                        return Ok(v);
+                    }
+                }
                 Op::CallSibling { dst, member, base } => {
                     let Some(group) = f.group.clone() else {
                         return Err(Raised(non_exhaustive_match()));
@@ -574,10 +658,11 @@ impl Vm {
                 } => {
                     let span = f.proto.spans[f.pc - 1];
                     let first = f.base + base as usize;
+                    let depth = self.depth();
                     let v = call_native(
                         &f.proto.natives[native as usize],
-                        &self.stack[first..first + argc as usize],
-                        self.depth(),
+                        &mut self.stack[first..first + argc as usize],
+                        depth,
                         span,
                     )
                     .inspect_err(|_| mark_raise(span))?;
@@ -657,6 +742,13 @@ impl Vm {
                 Op::SubInt { dst, a, b } => {
                     let b = Value::Int(i64::from(b));
                     int_op!(self, f, BinOp::Sub, checked_sub, dst, a, b);
+                }
+                Op::Mod { dst, a, b } => {
+                    int_op!(self, f, BinOp::Mod, checked_rem, dst, a, reg!(self, f, b));
+                }
+                Op::ModInt { dst, a, b } => {
+                    let b = Value::Int(i64::from(b));
+                    int_op!(self, f, BinOp::Mod, checked_rem, dst, a, b);
                 }
                 Op::Compare { cmp, dst, a, b } => {
                     let span = f.proto.spans[f.pc - 1];

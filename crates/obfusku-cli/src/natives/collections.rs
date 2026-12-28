@@ -175,6 +175,7 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         3,
         Rc::new(|a| {
             let arr = array_arg("⊙", &a[0])?;
+            a[0] = Value::Unit;
             let index = int_arg("⊙", &a[1])?;
             let len = arr.len();
             usize::try_from(index)
@@ -240,7 +241,7 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         ),
         3,
         Rc::new(|a| {
-            let mut acc = a[1].clone();
+            let mut acc = std::mem::replace(&mut a[1], Value::Unit);
             for x in array_arg("⊞", &a[2])?.iter().cloned() {
                 acc = apply_two(&a[0], acc, x)?;
             }
@@ -253,7 +254,11 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         &[],
         func(array_of(t.clone()), func(t.clone(), array_of(t.clone()))),
         2,
-        Rc::new(|a| Ok(Value::Array(array_arg("⊕", &a[0])?.push(a[1].clone())))),
+        Rc::new(|a| {
+            let arr = array_arg("⊕", &a[0])?;
+            a[0] = Value::Unit;
+            Ok(Value::Array(arr.push(a[1].clone())))
+        }),
     );
     r.add(
         "⍪",
@@ -357,9 +362,9 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         ),
         3,
         Rc::new(|a| {
-            Ok(Value::Map(
-                map_arg("⊎", &a[0])?.insert(a[1].clone(), a[2].clone()),
-            ))
+            let map = map_arg("⊎", &a[0])?;
+            a[0] = Value::Unit;
+            Ok(Value::Map(map.insert(a[1].clone(), a[2].clone())))
         }),
     );
     r.add(
@@ -449,9 +454,9 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         func(set_of(k.clone()), func(k.clone(), set_of(k.clone()))),
         2,
         Rc::new(|a| {
-            Ok(Value::Set(
-                set_arg("⊌", &a[0])?.insert(a[1].clone(), Value::Unit),
-            ))
+            let set = set_arg("⊌", &a[0])?;
+            a[0] = Value::Unit;
+            Ok(Value::Set(set.insert(a[1].clone(), Value::Unit)))
         }),
     );
     r.add(

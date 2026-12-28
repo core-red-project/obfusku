@@ -11,6 +11,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A benchmark against Lua, Python, Ruby and Node (`benches/compare/`).
 - A `Cell ▷ T` parameter reads and rebinds (`⚙︎`) the caller's cell; `˚c` passes it on.
 - Interfaces: `⌬` declares one and `⊨` implements it for a type, with dispatch on the first argument (`ADR-034`).
 - `⇶`: a parallel map over an `Array` across the machine's cores (`ADR-036`).
@@ -23,6 +24,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Unshared arrays, maps and sets are updated in place, and calls to top-level functions are direct: up to 5× faster on update-heavy programs (`docs/BENCHMARKS.md`).
+- Rust 1.101 is the toolchain and minimum version; every crate now inherits it, and dependencies are updated.
 - Programs run on a register bytecode virtual machine instead of a tree-walking evaluator (`ADR-032`).
 - `obfusku bundle` embeds only the modules the entry module's imports lead to.
 - A run walks each module tree once, however many imports it resolves.

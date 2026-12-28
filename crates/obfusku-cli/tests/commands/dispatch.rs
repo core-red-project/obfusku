@@ -139,7 +139,7 @@ fn fmt_check_is_silent_and_exits_zero_when_formatted_and_one_when_not() {
         .output()
         .unwrap();
     assert!(ok.status.success(), "{ok:?}");
-    assert!(ok.stdout.is_empty());
+    assert_eq!(ok.stdout, [] as [u8; 0]);
 
     let bad = bin()
         .arg("fmt")
@@ -148,5 +148,5 @@ fn fmt_check_is_silent_and_exits_zero_when_formatted_and_one_when_not() {
         .output()
         .unwrap();
     assert_eq!(bad.status.code(), Some(1), "{bad:?}");
-    assert!(bad.stdout.is_empty());
+    assert_eq!(bad.stdout, [] as [u8; 0]);
 }

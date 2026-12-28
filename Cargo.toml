@@ -5,11 +5,10 @@ members = ["crates/*"]
 [workspace.package]
 version = "1.1.0"
 edition = "2024"
-rust-version = "1.93"
+rust-version = "1.101"
 license = "MIT"
 authors = ["Core Red Project"]
 repository = "https://github.com/core-red-project/obfusku"
-homepage = "https://github.com/core-red-project/obfusku"
 documentation = "https://github.com/core-red-project/obfusku#readme"
 readme = "README.md"
 keywords = ["esoteric", "programming-language", "hindley-milner", "interpreter", "tco"]

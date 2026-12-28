@@ -20,7 +20,7 @@ assignees: ""
 
 - OS:
 - Obfusku version:
-- Rust: <!-- e.g. Rust 1.93 -->
+- Rust: <!-- e.g. Rust 1.101 -->
 
 ## Additional context
 

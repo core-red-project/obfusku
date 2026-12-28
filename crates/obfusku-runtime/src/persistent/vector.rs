@@ -13,7 +13,7 @@ const MASK: usize = WIDTH - 1;
 
 /// A trie node. Interior nodes hold up to 32 children; leaves hold up to 32
 /// elements. Both are immutable once built and shared through `Rc`.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum Node {
     Branch(Vec<Rc<Node>>),
     Leaf(Vec<Value>),
@@ -223,29 +223,21 @@ impl PVec {
         Node::Branch(out)
     }
 
-    /// A copy with element `i` replaced by `v`, or `None` when `i` is out of
-    /// range. Copies only the path from the root to that element.
+    /// This vector with element `i` replaced by `v`, or `None` when `i` is
+    /// out of range. Only what another vector shares is copied.
     #[must_use]
-    pub fn set(&self, i: usize, v: Value) -> Option<PVec> {
+    pub fn set(mut self, i: usize, v: Value) -> Option<PVec> {
         if i >= self.len {
             return None;
         }
-        if i >= self.tail_offset() {
-            let mut tail = (*self.tail).clone();
-            tail[i & MASK] = v;
-            return Some(PVec::from(Repr {
-                len: self.len,
-                shift: self.shift,
-                root: Rc::clone(&self.root),
-                tail: Rc::new(tail),
-            }));
+        let tail_offset = self.tail_offset();
+        let repr = Rc::make_mut(&mut self.0);
+        if i >= tail_offset {
+            Rc::make_mut(&mut repr.tail)[i & MASK] = v;
+        } else {
+            do_set(repr.shift, &mut repr.root, i, v);
         }
-        Some(PVec::from(Repr {
-            len: self.len,
-            shift: self.shift,
-            root: do_set(self.shift, &self.root, i, v),
-            tail: Rc::clone(&self.tail),
-        }))
+        Some(self)
     }
 
     /// The elements in order, cloned (cheap: values are `Rc`-shared).
@@ -371,20 +363,11 @@ fn trim(level: usize, node: &Rc<Node>, last: usize) -> Rc<Node> {
     Rc::new(Node::Branch(out))
 }
 
-/// Path-copying update of element `i` below `node`.
-fn do_set(level: usize, node: &Rc<Node>, i: usize, v: Value) -> Rc<Node> {
-    match &**node {
-        Node::Branch(children) => {
-            let sub = (i >> level) & MASK;
-            let mut out = children.clone();
-            out[sub] = do_set(level - BITS, &children[sub], i, v);
-            Rc::new(Node::Branch(out))
-        }
-        Node::Leaf(items) => {
-            let mut out = items.clone();
-            out[i & MASK] = v;
-            Rc::new(Node::Leaf(out))
-        }
+/// Replaces element `i` below `node`, copying only shared nodes.
+fn do_set(level: usize, node: &mut Rc<Node>, i: usize, v: Value) {
+    match Rc::make_mut(node) {
+        Node::Leaf(items) => items[i & MASK] = v,
+        Node::Branch(children) => do_set(level - BITS, &mut children[(i >> level) & MASK], i, v),
     }
 }
 
@@ -418,8 +401,8 @@ mod tests {
         for i in (0..n).step_by(997).chain([0, 31, 32, 1023, 1024, n - 1]) {
             assert_eq!(int(v.get(i).unwrap()), i as i64);
         }
-        let w = v.set(33, Value::Int(-1)).unwrap();
-        let u = v.set(n - 1, Value::Int(-2)).unwrap();
+        let w = v.clone().set(33, Value::Int(-1)).unwrap();
+        let u = v.clone().set(n - 1, Value::Int(-2)).unwrap();
         assert_eq!(int(w.get(33).unwrap()), -1);
         assert_eq!(int(v.get(33).unwrap()), 33);
         assert_eq!(int(u.get(n - 1).unwrap()), -2);
@@ -504,7 +487,7 @@ mod tests {
     #[test]
     fn set_in_the_trie_leaves_the_original_untouched() {
         let v = PVec::from_vec((0..100).map(Value::Int).collect());
-        let w = v.set(5, Value::Int(-5)).unwrap();
+        let w = v.clone().set(5, Value::Int(-5)).unwrap();
         assert_eq!(int(v.get(5).unwrap()), 5);
         assert_eq!(int(w.get(5).unwrap()), -5);
     }

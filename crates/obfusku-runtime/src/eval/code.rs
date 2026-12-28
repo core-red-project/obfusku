@@ -29,6 +29,11 @@ pub(crate) enum Op {
         dst: Reg,
         src: Reg,
     },
+    /// A `Move` from a register nothing reads again: the value changes owner.
+    Take {
+        dst: Reg,
+        src: Reg,
+    },
     Int {
         dst: Reg,
         value: i32,
@@ -68,6 +73,19 @@ pub(crate) enum Op {
         argc: u32,
     },
     TailCall {
+        base: Reg,
+        argc: u32,
+    },
+    /// `Call` of a top-level function, saturated: the callee is not copied
+    /// into `base` first.
+    CallGlobal {
+        dst: Reg,
+        g: u32,
+        base: Reg,
+        argc: u32,
+    },
+    TailGlobal {
+        g: u32,
         base: Reg,
         argc: u32,
     },
@@ -155,6 +173,16 @@ pub(crate) enum Op {
         dst: Reg,
         a: Reg,
         b: Reg,
+    },
+    Mod {
+        dst: Reg,
+        a: Reg,
+        b: Reg,
+    },
+    ModInt {
+        dst: Reg,
+        a: Reg,
+        b: i32,
     },
     Compare {
         cmp: Cmp,

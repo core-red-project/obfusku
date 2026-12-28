@@ -223,8 +223,8 @@ mod tests {
     fn containers_have_arity_but_no_constructors() {
         let registry = AdtRegistry::build(&[]).expect("builds");
         assert_eq!(registry.adts["Map"].type_params, ["k", "v"]);
-        assert!(registry.adts["⌭"].type_params.is_empty());
-        assert!(registry.adts[ARRAY].variants.is_empty());
+        assert_eq!(registry.adts["⌭"].type_params.len(), 0);
+        assert_eq!(registry.adts[ARRAY].variants.len(), 0);
     }
 
     #[test]

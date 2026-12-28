@@ -37,3 +37,6 @@ behaviour, not the machine. No syntax is added.
 - The recursion limit counts frames.
 - Prototypes are immutable and reference no runtime state besides top-level
   cells, which is what `ADR-036` relies on to move functions between threads.
+- The last read of a register moves the value out, so a collection that flows
+  through a call stays unshared and its native updates it in place. Sharing is
+  decided by reference count, so an older version is never altered.

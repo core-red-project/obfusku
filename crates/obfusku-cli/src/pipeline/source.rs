@@ -130,7 +130,7 @@ mod tests {
     fn inspect_prints_each_stage_and_stops_early_on_errors() {
         let src = "a ≔ 1\n❧\n";
         for kind in [InspectKind::Tokens, InspectKind::Ast, InspectKind::Core] {
-            assert!(!inspect_source(src, kind).unwrap().is_empty());
+            assert_ne!(inspect_source(src, kind).unwrap(), "");
         }
         assert!(inspect_source("a ≔ \n❧\n", InspectKind::Ast).is_err());
     }

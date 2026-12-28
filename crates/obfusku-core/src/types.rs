@@ -204,7 +204,7 @@ mod tests {
     fn a_non_function_has_arity_zero_and_is_its_own_result() {
         assert_eq!(Type::Int.arity(), 0);
         assert_eq!(Type::Int.result(), &Type::Int);
-        assert!(Type::Int.params().is_empty());
+        assert_eq!(Type::Int.params().len(), 0);
     }
 
     #[test]

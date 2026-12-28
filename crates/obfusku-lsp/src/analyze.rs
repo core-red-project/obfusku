@@ -58,7 +58,7 @@ mod tests {
     #[test]
     fn a_syntax_error_is_reported() {
         let out = diagnostics_for(&unsaved("syntax"), "x ≔\n❧\n");
-        assert!(!out.is_empty());
+        assert_ne!(out, [] as [lsp_types::Diagnostic; 0]);
     }
 
     #[test]

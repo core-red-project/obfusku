@@ -2,11 +2,12 @@
 name = "obfusku-diagnostics"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 description = "Foundational source-location and diagnostic types for Obfusku. No dependency on any other Obfusku crate."
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
+documentation.workspace = true
 
 [dependencies]
 

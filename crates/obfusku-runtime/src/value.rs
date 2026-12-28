@@ -64,8 +64,9 @@ pub struct NativeFn {
 }
 
 /// The body of a native. Shared, so a partial application copies only its
-/// arguments.
-pub type NativeImpl = Rc<dyn Fn(&[Value]) -> EvalResult>;
+/// arguments. The slice is the native's to consume: taking a collection out
+/// of it lets an unshared one be updated in place.
+pub type NativeImpl = Rc<dyn Fn(&mut [Value]) -> EvalResult>;
 
 impl NativeFn {
     /// A native value with no argument supplied yet.

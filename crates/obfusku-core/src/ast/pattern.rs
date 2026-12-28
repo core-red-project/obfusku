@@ -122,11 +122,12 @@ mod tests {
 
     #[test]
     fn wildcards_and_literals_bind_nothing() {
-        assert!(Pattern::Wildcard(Span::default()).binders().is_empty());
-        assert!(
+        assert_eq!(Pattern::Wildcard(Span::default()).binders().len(), 0);
+        assert_eq!(
             Pattern::Lit(Literal::Int(1), Span::default())
                 .binders()
-                .is_empty()
+                .len(),
+            0
         );
     }
 

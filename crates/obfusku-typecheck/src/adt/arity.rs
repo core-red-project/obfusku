@@ -115,7 +115,7 @@ mod tests {
     fn a_closed_type_has_no_free_params() {
         let mut found = Vec::new();
         free_params(&CoreType::cell(CoreType::Int), &mut found);
-        assert!(found.is_empty());
+        assert_eq!(found.len(), 0);
     }
 
     #[test]

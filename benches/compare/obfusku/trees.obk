@@ -1,0 +1,15 @@
+Tree ≔ { Leaf ⟢ Node(Tree, Tree) }
+λmake(d: ⟁): Tree → ⟡ (d ≡ 0) {
+  ◉ → Leaf
+  ⟢ ◎ → Node(make(d ☠︎ 1), make(d ☠︎ 1))
+}
+λcount(t: Tree): ⟁ → ⟡ t {
+  Leaf → 1
+  ⟢ Node(l, r) → count(l) ✚ count(r)
+}
+λgo(i: ⟁, acc: ⟁): ⟁ → ⟡ (i ≡ 50) {
+  ◉ → acc
+  ⟢ ◎ → go(i ✚ 1, acc ✚ count(make(15)))
+}
+u ≔ ⌁↑(⍕(go(0, 0)))
+❧

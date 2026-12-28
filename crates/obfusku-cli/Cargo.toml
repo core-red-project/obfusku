@@ -2,12 +2,13 @@
 name = "obfusku-cli"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 description = "Obfusku CLI — orchestration and presentation only, no language logic of its own."
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
-readme = "../../README.md"
+documentation.workspace = true
+readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
 

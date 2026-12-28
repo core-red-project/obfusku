@@ -40,6 +40,7 @@ fn function(name: Rc<str>, arity: u32, slots: u32, body: &Node, siblings: &[u32]
         siblings: siblings.to_vec(),
     };
     f.tail(body);
+    super::last_use::take_dead_moves(&mut f.proto);
     Rc::new(f.proto)
 }
 
@@ -299,7 +300,16 @@ impl Lowerer {
             }
             Node::Apply { func, args } => self.apply(func, args, Some(dst)),
             Node::Native { func, args } => {
-                let base = self.row(args.iter().map(|(a, _)| a));
+                // Locals are copied last: reading one has no effect, and by
+                // then the earlier reads of it are over, so it can be moved.
+                let base = self.take(args.len() as u32);
+                for local in [false, true] {
+                    for (reg, (arg, _)) in (base..).zip(args) {
+                        if matches!(arg, Node::Local(_)) == local {
+                            self.value(arg, reg);
+                        }
+                    }
+                }
                 self.proto.natives.push(Rc::clone(func));
                 let native = self.proto.natives.len() as u32 - 1;
                 let argc = args.len() as u32;
@@ -582,6 +592,7 @@ impl Lowerer {
         let a = self.operand(lhs);
         let immediate = small_int(rhs);
         let fused = match (op, immediate) {
+            (BinOp::Mod, Some(b)) => Some(Op::ModInt { dst, a, b }),
             (BinOp::Add, Some(b)) => Some(Op::AddInt { dst, a, b }),
             (BinOp::Sub, Some(b)) => Some(Op::SubInt { dst, a, b }),
             _ => None,
@@ -595,6 +606,7 @@ impl Lowerer {
             (BinOp::Add, _) => Op::Add { dst, a, b },
             (BinOp::Sub, _) => Op::Sub { dst, a, b },
             (BinOp::Mul, _) => Op::Mul { dst, a, b },
+            (BinOp::Mod, _) => Op::Mod { dst, a, b },
             (_, Some(cmp)) => Op::Compare { cmp, dst, a, b },
             _ => Op::Binary { op, dst, a, b },
         };
@@ -624,6 +636,22 @@ impl Lowerer {
             let op = match dst {
                 Some(dst) => Op::CallSibling { dst, member, base },
                 None => Op::TailSibling { member, base, argc },
+            };
+            self.emit(op, span);
+            return;
+        }
+        if let Node::Global(cell, _) = func
+            && known == Some(argc)
+        {
+            let base = self.take(argc + 1);
+            for (reg, (arg, _)) in (base + 1..).zip(args) {
+                self.value(arg, reg);
+            }
+            self.proto.globals.push(Rc::clone(cell));
+            let g = self.proto.globals.len() as u32 - 1;
+            let op = match dst {
+                Some(dst) => Op::CallGlobal { dst, g, base, argc },
+                None => Op::TailGlobal { g, base, argc },
             };
             self.emit(op, span);
             return;

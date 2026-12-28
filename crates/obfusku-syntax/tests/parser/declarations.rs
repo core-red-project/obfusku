@@ -84,7 +84,7 @@ fn non_generic_adt_declaration() {
     let Declaration::Type(td) = &module.declarations[0] else {
         panic!("expected a Type declaration")
     };
-    assert!(td.type_params.is_empty());
+    assert_eq!(td.type_params, [] as [std::string::String; 0]);
     assert_eq!(td.variants[1].fields.len(), 2);
 }
 

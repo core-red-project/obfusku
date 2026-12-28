@@ -160,7 +160,7 @@ fn module_level_generic_function_misuse_is_a_diagnostic_never_a_panic() {
         Ok(Ok(_)) => panic!("expected a type error, but the module checked successfully"),
         Err(_) => panic!("a genuinely ill-typed generic usage must be a diagnostic, not a panic"),
     };
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -353,5 +353,5 @@ fn two_arg_function_with_mismatched_operand_types_is_still_a_real_diagnostic() {
         ),
     );
     let ds = check_err_letrec(vec![add]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }

@@ -6,7 +6,7 @@
 ![License](https://img.shields.io/badge/License-MIT-green)
 [![CI](https://github.com/core-red-project/obfusku/actions/workflows/ci.yml/badge.svg)](https://github.com/core-red-project/obfusku/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)
-![MSRV](https://img.shields.io/badge/MSRV-1.93-orange)
+![MSRV](https://img.shields.io/badge/MSRV-1.101-orange)
 [![crates.io](https://img.shields.io/crates/v/obfusku-cli)](https://crates.io/crates/obfusku-cli)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2)](https://discord.gg/h3hhNY8VTE)
 [![Patreon](https://img.shields.io/badge/Patreon-SxnnysideProject-F96854)](https://www.patreon.com/SxnnysideProject)

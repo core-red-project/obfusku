@@ -14,7 +14,7 @@ fn array_literal_infers_int_array_from_homogeneous_elements() {
 #[test]
 fn array_literal_with_mixed_element_types_is_rejected() {
     let ds = check_err(vec![binding("xs", array_lit(vec![int(1), boolean(true)]))]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -32,13 +32,13 @@ fn index_with_a_non_int_index_is_rejected() {
         "result",
         index(array_lit(vec![int(1)]), string("nope")),
     )]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
 fn indexing_a_non_array_value_is_rejected() {
     let ds = check_err(vec![binding("result", index(int(5), int(0)))]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -68,7 +68,7 @@ fn letrec_group_does_not_leak_its_members_past_the_local_body() {
         ),
         binding("outside", var("loop")),
     ]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]

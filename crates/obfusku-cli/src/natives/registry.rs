@@ -21,7 +21,7 @@ pub type Impl = NativeImpl;
 pub fn curried(name: &'static str, arity: u32, f: Impl) -> Value {
     if arity == 0 {
         // A nullary native is just its value; callers pass it through `f`.
-        return f(&[]).unwrap_or(Value::Unit);
+        return f(&mut []).unwrap_or(Value::Unit);
     }
     NativeFn::value(name, arity, f)
 }

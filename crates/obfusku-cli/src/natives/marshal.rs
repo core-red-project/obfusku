@@ -31,10 +31,14 @@ pub fn str_value(text: &str) -> Value {
 /// `Optional`: `Some` is `⧫ x`, `None` is `⦰`.
 #[must_use]
 pub fn optional(v: Option<Value>) -> Value {
-    match v {
-        Some(x) => adt("⧫", vec![x]),
-        None => adt("⦰", vec![]),
+    // One allocation per tag and thread: a lookup in a loop builds these.
+    thread_local! {
+        static TAGS: [Rc<str>; 2] = [Rc::from("⧫"), Rc::from("⦰")];
     }
+    TAGS.with(|[some, none]| match v {
+        Some(x) => Value::adt(Rc::clone(some), vec![x]),
+        None => Value::adt(Rc::clone(none), Vec::new()),
+    })
 }
 
 /// A `List` value built from `items`, in order. Built back to front so the

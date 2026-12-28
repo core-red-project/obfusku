@@ -313,7 +313,6 @@ pub fn write(bundle: &Bundle, out: &Path) -> std::io::Result<()> {
 /// Runs `bundle` with `args` against the caller's working directory,
 /// resolving imports from its embedded sources — nothing is written to
 /// disk. Returns the process exit code.
-#[must_use]
 pub fn run_embedded(bundle: &Bundle, args: &[String]) -> std::process::ExitCode {
     use std::process::ExitCode;
     let root = PathBuf::from("/obfusku-bundle");

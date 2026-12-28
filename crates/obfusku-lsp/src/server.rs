@@ -189,7 +189,7 @@ mod tests {
         client.open("x ≔ 1\n❧\n");
         let published = client.next_diagnostics();
         assert_eq!(published.uri.as_str(), buffer_uri());
-        assert!(published.diagnostics.is_empty());
+        assert_eq!(published.diagnostics, [] as [lsp_types::Diagnostic; 0]);
         client.shutdown();
     }
 
@@ -211,7 +211,10 @@ mod tests {
             json!({"textDocument": {"uri": buffer_uri(), "version": 3},
                    "contentChanges": [{"text": "x ≔ 1\n❧\n"}]}),
         );
-        assert!(client.next_diagnostics().diagnostics.is_empty());
+        assert_eq!(
+            client.next_diagnostics().diagnostics,
+            [] as [lsp_types::Diagnostic; 0]
+        );
         client.shutdown();
     }
 
@@ -226,7 +229,7 @@ mod tests {
         );
         let cleared = client.next_diagnostics();
         assert_eq!(cleared.uri.as_str(), buffer_uri());
-        assert!(cleared.diagnostics.is_empty());
+        assert_eq!(cleared.diagnostics, [] as [lsp_types::Diagnostic; 0]);
         client.shutdown();
     }
 
@@ -252,7 +255,7 @@ mod tests {
         pending.record(Update::Analyze(buffer_uri()));
         assert_eq!(pending.analyze, [buffer_uri()]);
         pending.record(Update::Clear(uri));
-        assert!(pending.analyze.is_empty());
+        assert_eq!(pending.analyze, [] as [std::string::String; 0]);
         assert_eq!(pending.cleared.len(), 1);
     }
 }

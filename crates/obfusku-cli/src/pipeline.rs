@@ -149,7 +149,7 @@ mod tests {
         let s = Scratch::new();
         let (map, diags) = check_file(&s.root().join("absent.obk")).unwrap_err();
         // Must not panic: the span-less diagnostic needs *a* file in the map.
-        assert!(!crate::report::render::diagnostics_map(&map, &diags).is_empty());
+        assert_ne!(crate::report::render::diagnostics_map(&map, &diags), "");
     }
 
     #[test]

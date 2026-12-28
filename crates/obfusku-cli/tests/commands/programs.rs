@@ -596,3 +596,44 @@ out ≔ ⌁↑(⍕([a, b, total, shadow(7), n]))
         "{out:?}"
     );
 }
+
+#[test]
+fn updating_in_place_never_changes_a_collection_still_in_use() {
+    let tree = TempTree::new();
+    let main = tree.write(
+        "main.obk",
+        "top ≔ [1, 2, 3]
+λbump(a: Array ▷ ⟁): Array ▷ ⟁ → ⊙(a)(0)(a[0] ✚ 10)
+λkeep(a: Array ▷ ⟁): ⟁ → (
+  b ≔ bump(a)
+  a[0] ✚ b[0] ✱ 100
+)
+λbranch(a: Array ▷ ⟁, again: ○): ⟁ → ⟡ again {
+  ◉ → branch(⊙(a)(1)(50), ◎) ✚ a[1]
+  ⟢ ◎ → a[1]
+}
+λheld(a: Array ▷ ⟁): ⟁ → (
+  read ≔ λ(i: ⟁) → a[i]
+  b ≔ ⊕(a)(4)
+  read(2) ✚ #(b) ✱ 100
+)
+λgrow(m: Map ▷ ⟁ ▷ ⟁, k: ⟁): ⟁ → (
+  n ≔ ⊎(m)(k)(k)
+  ⊛(m) ✚ ⊛(n) ✱ 10
+)
+x ≔ keep([1, 2, 3])
+y ≔ keep(top)
+z ≔ branch([7, 8], ◉)
+w ≔ held([1, 2, 3])
+v ≔ grow(⊎(⍬)(1)(1), 2)
+out ≔ ⌁↑(⍕([x, y, top[0], z, w, v]))
+❧
+",
+    );
+    let out = bin().arg("run").arg(main).output().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "[1101, 1101, 1, 58, 403, 21]\n∅\n",
+        "{out:?}"
+    );
+}

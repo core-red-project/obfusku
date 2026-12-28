@@ -14,6 +14,12 @@ use std::cmp::Ordering;
 /// compare lexicographically with the shorter first.
 #[must_use]
 pub fn cmp_total(a: &Value, b: &Value) -> Ordering {
+    // The usual map keys, settled without the worklist.
+    match (a, b) {
+        (Value::Int(x), Value::Int(y)) => return x.cmp(y),
+        (Value::Str(x), Value::Str(y)) => return x.as_bytes().cmp(y.as_bytes()),
+        _ => {}
+    }
     // A worklist, not recursion: data may nest deeper than the stack.
     let mut rest = Vec::new();
     let mut order = cmp_heads(a, b, &mut rest);

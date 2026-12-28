@@ -374,7 +374,7 @@ fn let_value_is_not_in_its_own_scope_ordinary_non_recursive() {
     // is an ordinary unknown-variable error, matching §11's "value's
     // scope does not include itself."
     let ds = check_err(vec![binding("result", let_expr("x", var("x"), int(1)))]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -485,5 +485,5 @@ fn letrec_declared_type_is_unified_before_the_body_is_inferred() {
         "result",
         letrec_expr(vec![contradicting], var("f")),
     )]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }

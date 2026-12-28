@@ -262,6 +262,9 @@ mod tests {
         );
         let deep = matching_files(s.root(), &["tests/**/*.obk".to_string()]);
         assert_eq!(deep.len(), 3);
-        assert!(matching_files(s.root(), &["nothing/**".to_string()]).is_empty());
+        assert_eq!(
+            matching_files(s.root(), &["nothing/**".to_string()]),
+            [] as [std::path::PathBuf; 0]
+        );
     }
 }

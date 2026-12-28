@@ -14,7 +14,7 @@ fn int_plus_real_is_rejected_no_coercion() {
         "result",
         binop(BinOp::Add, int(1), real(2.0)),
     )]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn sub_mixed_int_real_is_rejected() {
         "result",
         binop(BinOp::Sub, int(4), real(2.0)),
     )]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn modulo_is_int_only() {
         "result",
         binop(BinOp::Mod, real(7.0), real(3.0)),
     )]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -150,7 +150,7 @@ fn comparison_operators_accept_int_or_real_and_produce_bool() {
 #[test]
 fn comparison_rejects_mixed_int_real() {
     let ds = check_err(vec![binding("result", binop(BinOp::Lt, int(1), real(2.0)))]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -189,7 +189,7 @@ fn equality_works_for_any_single_matching_equatable_type() {
 #[test]
 fn equality_rejects_cross_type_comparison_no_coercion() {
     let ds = check_err(vec![binding("result", binop(BinOp::Eq, int(1), real(1.0)))]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -201,7 +201,7 @@ fn xor_is_bool_only() {
     assert_eq!(monomorphic_type(&typed, "result"), CoreType::Bool);
 
     let ds = check_err(vec![binding("result", binop(BinOp::Xor, int(1), int(0)))]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -210,7 +210,7 @@ fn unary_not_is_bool_only() {
     assert_eq!(monomorphic_type(&typed, "result"), CoreType::Bool);
 
     let ds = check_err(vec![binding("result", unop(UnOp::Not, int(1)))]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]
@@ -222,7 +222,7 @@ fn unary_negation_accepts_int_or_real_preserving_the_operand_type() {
     assert_eq!(monomorphic_type(&typed_real, "result"), CoreType::Real);
 
     let ds = check_err(vec![binding("result", unop(UnOp::Neg, boolean(true)))]);
-    assert!(!describe(&ds).is_empty());
+    assert_ne!(describe(&ds), "");
 }
 
 #[test]

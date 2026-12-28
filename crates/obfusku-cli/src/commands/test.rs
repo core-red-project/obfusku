@@ -28,10 +28,7 @@ pub(super) fn run(args: &[String]) -> ExitCode {
         Err(d) => return usage_error(d),
     };
     let manifest = load_manifest(&root).ok();
-    let mut patterns = manifest
-        .as_ref()
-        .map(|m| m.test_include.clone())
-        .unwrap_or_default();
+    let mut patterns = manifest.as_ref().map_or_default(|m| m.test_include.clone());
     if patterns.is_empty() {
         patterns.push(DEFAULT_TEST_PATTERN.to_string());
     }
