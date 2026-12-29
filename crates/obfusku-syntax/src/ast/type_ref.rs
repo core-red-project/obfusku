@@ -18,7 +18,7 @@ pub enum TypeRef {
     /// `Type "→" Type`, right-associative.
     Function(Box<TypeRef>, Box<TypeRef>, Span),
     /// `Type "▷" Type`, left-associative and tighter than `→`:
-    /// `Array ▷ Int` is `Array<Int>`.
+    /// `Tree ▷ Int` is `Tree<Int>`; `[Int]` is `[]` applied to `Int`.
     Apply(Box<TypeRef>, Box<TypeRef>, Span),
 }
 

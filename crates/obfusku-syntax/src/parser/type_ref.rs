@@ -24,7 +24,7 @@ impl Parser<'_> {
         }
     }
 
-    /// Left-associative: `Array ▷ Int ▷ Real` is `(Array ▷ Int) ▷ Real`.
+    /// Left-associative: `Tree ▷ Int ▷ Real` is `(Tree ▷ Int) ▷ Real`.
     ///
     /// Also the entry point for a function declaration's return type: the
     /// full [`parse_type_ref`](Self::parse_type_ref) would let a function-typed

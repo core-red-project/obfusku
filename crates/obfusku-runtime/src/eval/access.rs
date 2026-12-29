@@ -54,7 +54,7 @@ pub(super) fn eval_update(
 
 /// `array[index]`.
 ///
-/// A negative or too-large index raises `InvalidOperation`, catchable like
+/// A negative or too-large index raises `☇∄`, catchable like
 /// any exception: an out-of-range read is a program error to recover from,
 /// not a reason to abort the process.
 pub(super) fn eval_index(array: &Value, index: &Value, span: Span) -> EvalResult {

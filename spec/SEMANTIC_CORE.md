@@ -414,7 +414,7 @@ specifies for `Array`, `Optional`, and any user-defined generic type,
 nothing new. This is required for §12's explicit reference-taking form to
 make sense at all: passing a cell as a value (to a function, into a data
 structure) only means something if `Cell` is nameable in a signature.
-It is written `Cell ▷ T`, and `Cell` cannot be declared as a user type.
+It is written `˚ ▷ T` (`ADR-044`), and `˚` is not a name a program can declare.
 
 Typing rules: `MutCell : T → Cell<T>`; `MutRead : Cell<T> → T`;
 `MutRebind : Cell<T> → T → Unit` (the new value must match the cell's
@@ -653,6 +653,11 @@ without being declared. A fixed, closed built-in `Exception` type with no
 extensibility was also rejected as too restrictive for domain-specific
 error information.
 
+**Spelling (`ADR-044`).** The names in this document are abstract labels. In
+source, `Exception` is `☈`, the built-in variants are `☇÷`, `☇⟁`, `☇⟡`, `☇∄`
+and `☇`, and `Array`, `Cell`, `Map`, `Set` are `[t]`, `˚`, `⍬`, `⍭`. Failure
+tags are values a program compares against, so they are given as written.
+
 **Resolution (revised, `ADR-026`):** `Raise` requires its argument to be of
 the single standard **`Exception`** type — an ordinary ADT, costing no new
 Core mechanism — which is **open**: it has five built-in variants and any
@@ -720,8 +725,9 @@ environment `⌁↓⎈`, error stream `⌁↑⍉`, exit `⌁↯`, directories
 and — `ADR-027` — raw streams `⌁↑⎙ ⌁↓⎙ ⌁⍰⎙ ⌁↑⎚ ⌁↓⎚ ⌁⍰⌖`, clocks `⌁↓⧗ ⌁↓⧖
 ⌁↑⧗`, randomness `⌁↓⚀ ⌁↓⚁`, and file management `⌁⊕⌬ ⌁⊖⌬ ⌁⊖⌂ ⌁⇄⌬ ⌁⧉⌬ ⌁⍰⌭
 ⌁⍰⧗`. All use the same failure tags and the same Project-root boundary
-described here. There is deliberately no process-spawning or signal
-operation: it would sit outside that boundary (`ADR-027`).
+described here. The network `⊶ ⊷ ⊸ ⌁⇅` (`ADR-042`) and running a program
+`⌁⇅⏵` (`ADR-043`) sit outside that boundary, so each is off unless the
+manifest grants `net` or `run`. There is no signal operation.
 
 Obfusku's standard ambient environment — names available without any
 explicit `⟲` — includes I/O operations (the original four named abstractly below as
@@ -762,15 +768,17 @@ generic, user-extensible variant), with three tags fixed as part of this
 environment's contract, since `tag` is otherwise an arbitrary `Str` a
 program author has no way to predict from `Failure`'s shape alone:
 
-- `"EOF"` — `readLine` found no more input to read.
-- `"PermissionDenied"` — the operation was refused because it crossed
+- `"⌁∅"` — `readLine` found no more input to read.
+- `"⌁⊘"` — the operation was refused because it crossed
   the filesystem capability boundary: the Project root (`ADR-017`), or
   a symlink resolving outside it (`ADR-019`) — the tag's meaning is "a
   boundary was crossed," fixed to that specific boundary now, not left
   abstract.
-- `"IOError"` — any other I/O failure (the target doesn't exist, a disk
+- `"⌁⌬"` — any other I/O failure (the target doesn't exist, a disk
   error, and similarly-shaped conditions) — genuinely distinct from a
-  boundary violation, not a catch-all merged with `"PermissionDenied"`.
+  boundary violation, not a catch-all merged with `"⌁⊘"`.
+
+The network raises `"⌁⊶"` and running a program raises `"⌁⏵"`.
 
 **Deliberately not fixed here, and not to be inferred from the reference
 implementation:**
@@ -1194,6 +1202,23 @@ only, checked integer and decimal arithmetic, IEEE-754 for both floats.
 
 ---
 
+## 20.6 Concurrency
+
+Evaluation order (§14) holds within one thread. `⇶` (`ADR-036`) and tasks
+(`ADR-045`) run functions on other threads, under one rule: **no thread can
+observe another's values change.** What a thread needs is copied to it, and a
+function or value that reaches a mutable cell cannot be copied (`☇∄`).
+Channels, tasks, connections and listening ports are the exception: they are
+shared, and carry only copies.
+
+- `⇶(f)(xs)` is in the order of `xs` whatever the number of threads; if
+  applications raise, the lowest-indexed one is raised.
+- `⋔↓` returns what the task returned, or raises what it raised.
+- Effects from different threads happen in no defined order.
+- Tasks still running when the program ends are cut off.
+
+---
+
 ## Verdict on stability
 
 Every finding from `SEMANTIC_CORE_STRESS_TEST.md` is resolved above: the
@@ -1241,5 +1266,5 @@ otherwise.
 
 ---
 
-*Last updated: 2026-10-15*
+*Last updated: 2026-12-29*
 

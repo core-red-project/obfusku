@@ -55,7 +55,7 @@ impl Lexer<'_> {
 
     /// Canon glyph names (`GLYPH_SYSTEM_DESIGN.md` §10.3/§10.4/§10.5):
     /// `⊘`/`⁝` are `List`'s `Nil`/`Cons` constructors, `⦰`/`⧫` are
-    /// `Optional`'s `None`/`Some` constructors, `✓`/`✗` are `Result`'s
+    /// `⦰`'s `None`/`Some` constructors, `✓`/`✗` are `✓<t, e>`'s
     /// `Ok`/`Err` constructors, `⟐`/`⌿`/`⌽` are the ambient
     /// `map`/`filter`/`fold` combinators over `List`, `⊡`/`⊟`/`⊞`/`#`/`⊙`
     /// are `Array`'s `map`/`filter`/`fold`/`length`/`set` natives. These
@@ -105,6 +105,20 @@ impl Lexer<'_> {
                 starts_line: false,
             });
         }
+        // `⋔` a task and `≋` a channel: the type alone, or with a direction.
+        if c == '⋔' || c == '≋' {
+            self.chars.next();
+            let mut end = start + c.len_utf8();
+            if let Some(&(i, direction @ ('⊕' | '↑' | '↓' | '⊖'))) = self.chars.peek() {
+                self.chars.next();
+                end = i + direction.len_utf8();
+            }
+            return Some(Token {
+                kind: TokenKind::Ident(self.source[start..end].to_string()),
+                span: self.span(start, end),
+                starts_line: false,
+            });
+        }
         // `☇` alone is a failure; with what failed, another built-in error.
         if c == '☇' {
             self.chars.next();
@@ -126,7 +140,7 @@ impl Lexer<'_> {
             | '⍭' | '⊌' | '⊝' | '∈' | '⊚' | '⌻' | '⌑' | '➤' | '◇' | '∥' | '⋆' | '⊓' | '⊔' | '⊗'
             | '∼' | '⋘' | '⋙' | '⊥' | '⊤' | '√' | '⌊' | '⌃' | '⌾' | '⋇' | 'ℯ' | 'ℓ' | '∿' | '∾'
             | '∠' | '⍥' | '∦' | 'ϖ' | '∞' | '⌶' | '⍂' | '⌯' | '⌮' | '⇧' | '⇩' | '⤳' | '⊢' | '⊣'
-            | '⍸' | '⇶' | '⊶' | '⊸' => c.to_string(),
+            | '⍸' | '⇶' | '⊶' | '⊸' | '⍷' => c.to_string(),
             _ => return None,
         };
         self.chars.next();

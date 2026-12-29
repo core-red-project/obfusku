@@ -3,22 +3,22 @@
 //! no structural pattern form, so none of this can be written in
 //! Obfusku. All are curried and total except where noted.
 //!
-//! - `⫽ : Str → Str → List<Str>` — split on a non-empty separator
-//! - `⫴ : Str → List<Str> → Str` — join with a separator
+//! - `⫽ : Str → Str → ⊘<Str>` — split on a non-empty separator
+//! - `⫴ : Str → ⊘<Str> → Str` — join with a separator
 //! - `⌫ : Str → Str` — trim surrounding whitespace
 //! - `∋ : Str → Str → Bool` — needle, haystack
 //! - `⍴ : Str → Int` — length in characters
 //! - `⊏ : Int → Int → Str → Str` — start, length, text; characters,
 //!   clamped to the text (a negative start or length raises)
-//! - `↦ : Str → Result<Int, Str>`, `⇝ : Str → Result<Real, Str>` — strict
+//! - `↦ : Str → ✓<Int, Str>`, `⇝ : Str → ✓<Real, Str>` — strict
 //!   parse, no surrounding whitespace, `Real` must be finite
 //! - `⇧ ⇩ : Str → Str` case · `⊢ ⊣ : Str → Str → Bool` starts/ends with ·
-//!   `⍸ : Str → Str → Optional<Int>` first index · `⤳ : Str → Str → Str → Str`
+//!   `⍸ : Str → Str → ⦰<Int>` first index · `⤳ : Str → Str → Str → Str`
 //!   replace all (needle, replacement, text) · `⌯ : Str → Int` / `⌮ : Int → Str`
 //!   code point of the first scalar / scalar of a code point · `⍂`/`⌶ : Str →
-//!   List<Str>` scalars / grapheme clusters (`ADR-027`)
+//!   ⊘<Str>` scalars / grapheme clusters (`ADR-027`)
 //! - `⍕ : t → Str` — canonical rendering of any value without functions
-//! - `⚑ : List<Str> → List<⌑>` — classify command-line arguments (`⌑`
+//! - `⚑ : ⊘<Str> → ⊘<⌑>` — classify command-line arguments (`⌑`
 //!   is declared in `stdlib.obk`): `--k=v` → `➤(k, ⧫(v))`, `--k` →
 //!   `➤(k, ⦰)`, `-abc` → one `➤` per letter, `-` and everything after a
 //!   bare `--` → `◇(word)`. A value given as a separate word is left as
@@ -295,7 +295,7 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
     r.finish()
 }
 
-/// A `⌑` command-line flag: its name and optional value (`➤(name, Optional value)`).
+/// A `⌑` command-line flag: its name and optional value (`➤(name, ⦰ value)`).
 fn flag(name: &str, value: Option<&str>) -> Value {
     let value = match value {
         Some(v) => adt("⧫", vec![str_value(v)]),

@@ -167,7 +167,7 @@ impl Checker {
         Ok(Type::Unit)
     }
 
-    /// §15.2: the operand must be an `Exception`. The result unifies with
+    /// §15.2: the operand must be an `☈`. The result unifies with
     /// whatever the context expects, so it is a fresh variable.
     fn infer_raise(&mut self, value: &Expr, span: Span, env: &TypeEnv) -> Infer<Type> {
         let value_ty = self.infer(value, env)?;
@@ -176,7 +176,7 @@ impl Checker {
     }
 
     /// Body and handler must agree on one result type; the handler's
-    /// parameter is bound at `Exception`.
+    /// parameter is bound at `☈`.
     fn infer_catch(
         &mut self,
         body: &Expr,

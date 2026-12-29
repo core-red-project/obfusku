@@ -14,7 +14,7 @@ pub(crate) const EXCEPTION: &str = "☈";
 pub(crate) const ARRAY: &str = "[]";
 /// Built-in containers, which have type parameters but no constructors
 /// (`ADR-025`); `⌭` (bytes, `ADR-027`) is the one non-generic container.
-const CONTAINERS: [(&str, &[&str]); 8] = [
+const CONTAINERS: [(&str, &[&str]); 10] = [
     (ARRAY, &["t"]),
     ("⍬", &["k", "v"]),
     ("⍭", &["k"]),
@@ -25,6 +25,9 @@ const CONTAINERS: [(&str, &[&str]); 8] = [
     // A connection and a listening port (`ADR-042`).
     ("⊶", &[]),
     ("⊸", &[]),
+    // A task and a channel (`ADR-045`).
+    ("⋔", &["t"]),
+    ("≋", &["t"]),
 ];
 
 /// One declared type.
@@ -37,7 +40,7 @@ pub(crate) struct AdtInfo {
     pub(crate) type_params: Vec<String>,
     /// An open type can gain variants in modules this one never sees, so a
     /// match over it is exhaustive only with a wildcard or variable arm
-    /// (`Exception`, `ADR-026`).
+    /// (`☈`, `ADR-026`).
     pub(crate) is_open: bool,
 }
 
@@ -78,11 +81,11 @@ impl AdtRegistry {
         Ok(registry)
     }
 
-    /// Registers `Exception` and the containers.
+    /// Registers `☈` and the containers.
     ///
     /// The exception variants come from the core's shared table, so the
     /// checker, the desugarer and the runtime cannot disagree about them.
-    /// Every payload is `Str`: `Failure`'s two fields are both text, a
+    /// Every payload is `Str`: `☇`'s two fields are both text, a
     /// deliberate simplification rather than a gap.
     pub(crate) fn with_builtins(mut self) -> Self {
         let tags: Vec<String> = BUILTIN_EXCEPTIONS
@@ -144,7 +147,7 @@ impl AdtRegistry {
         self
     }
 
-    /// Adds user declarations. A declaration of `Exception` extends the
+    /// Adds user declarations. A declaration of `☈` extends the
     /// built-in type (`ADR-026`); any other name introduces a new one.
     fn declare(&mut self, type_decls: &[TypeDecl]) {
         for decl in type_decls {

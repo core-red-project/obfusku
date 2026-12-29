@@ -120,6 +120,10 @@ Expression ::= Literal
              | ExceptionExpression
 ```
 
+Tuples (`ADR-038`) are a `Constructor` and a `Pattern` of two to eight
+elements. Loops (`ADR-039`) are sugar for a tail-recursive local function, and
+interfaces (`ADR-034`) add their two declarations; neither adds to the Core.
+
 ### 3.1 `Literal` → `Lit` (Core §1)
 Int, Real, String, Bool, Unit literals. `Real` literals include any
 surface representation that can produce `NaN`/`Infinity`, per Core §15.3 —
@@ -359,5 +363,5 @@ choosing how these already-fixed structures are actually written.
 
 ---
 
-*Last updated: 2026-10-15*
+*Last updated: 2026-12-29*
 

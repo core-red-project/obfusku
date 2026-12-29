@@ -1,8 +1,8 @@
 //! Execution of the Core AST.
 //!
 //! Takes a *checked* [`Module`](obfusku_core::ast::Module) and runs it:
-//! values, closures, `Cell`s, `Raise`/`Catch` unwinding and the tail-call
-//! trampoline (`spec/SEMANTIC_CORE.md` §12–§15).
+//! values, closures, `Cell`s, `Raise`/`Catch` unwinding and constant-stack
+//! tail calls (`spec/SEMANTIC_CORE.md` §12–§15).
 //!
 //! **Why independent of the syntax crate.** By the time a program runs it is
 //! fully desugared Core; there is nothing here that needs to know surface
@@ -33,6 +33,7 @@
 //! | `ops` | generated ordering and rendering ([`show`]) |
 //! | `persistent` | immutable data structures: [`PVec`], [`PMap`], [`HMap`], [`Text`] |
 //! | `variants` | constructor order and record fields, known at run time |
+//! | `parallel` | `⇶`, tasks and channels, each thread working on its own copy |
 
 #![warn(missing_docs)]
 
@@ -47,7 +48,7 @@ pub mod value;
 pub mod variants;
 
 pub use ops::show;
-pub use parallel::{Host, parallel_map, set_host};
+pub use parallel::{Host, channel, close, join, parallel_map, receive, send, set_host, spawn};
 pub use persistent::{HMap, PMap, PVec, Text};
 pub use program::{
     Evaluated, Fault, closure_from_core, evaluate, evaluate_with_prelude,

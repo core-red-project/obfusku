@@ -93,7 +93,7 @@ proposed here needs anything more elaborate.
 | `obfusku-core` | Core AST types (`SEMANTIC_CORE.md` §1's grammar), `Type` vocabulary, kind bookkeeping | `obfusku-diagnostics` |
 | `obfusku-typecheck` | Inference, unification, the value restriction (§19.1), exhaustiveness (§17), equality-generation validity (§18) | `obfusku-core`, `obfusku-diagnostics` |
 | `obfusku-syntax` | Lexer, parser, surface AST (`ABSTRACT_GRAMMAR.md` shapes), desugaring to Core AST, mutation-capture static checks (§13) | `obfusku-core`, `obfusku-diagnostics` |
-| `obfusku-runtime` | Value representation, evaluator (§8 below), `Cell`, `Raise`/`Catch` unwinding, the TCO trampoline | `obfusku-core`, `obfusku-diagnostics` |
+| `obfusku-runtime` | Value representation, evaluator (§8 below), `Cell`, `Raise`/`Catch` unwinding, constant-stack tail calls | `obfusku-core`, `obfusku-diagnostics` |
 | `obfusku-fmt` | Formatter, consuming surface AST + token trivia | `obfusku-syntax`, `obfusku-diagnostics` |
 | `obfusku-cli` | Argument parsing, pipeline orchestration per subcommand, diagnostic rendering | all of the above |
 
@@ -273,6 +273,10 @@ spec section it realizes.
 
 ## 10. Compilation/execution architecture
 
+**Superseded by `ADR-032`:** the runtime now compiles to register bytecode and
+runs it on one virtual machine loop, with small functions inlined (`ADR-041`).
+The text below records the original choice; the boundary it describes held.
+
 **Recommendation: a Core-AST tree-walking evaluator with an explicit
 trampoline for tail positions — not bytecode + a VM, at least not as the
 initial design.** Argued from spec requirements, not from what the old
@@ -328,7 +332,8 @@ Owns: the `Value` representation (distinct from `obfusku-core`'s `Type`
 vocabulary — values only exist during execution, types don't), `Cell`
 (§12.1's mutable cell, with its identity/aliasing semantics), the
 `Raise`/`Catch` unwinding mechanism (dynamic-extent resolution, §15.1),
-and the TCO trampoline (§10 above).
+constant-stack tail calls, and copying values between threads for `⇶` and
+tasks (`ADR-036`, `ADR-045`).
 
 **Explicit invariant**: `obfusku-runtime` assumes its input `Module` has
 already passed `obfusku-typecheck`. It does not depend on
@@ -584,5 +589,5 @@ for the next, code-writing step.
 
 ---
 
-*Last updated: 2026-10-15*
+*Last updated: 2026-12-29*
 

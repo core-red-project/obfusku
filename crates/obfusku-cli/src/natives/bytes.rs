@@ -4,9 +4,9 @@
 //!
 //! - `⌭# : ⌭ → Int` length · `⌭⌷ : Int → Int → ⌭ → ⌭` slice (start,
 //!   length; clamped) · `⌭⍪ : ⌭ → ⌭ → ⌭` concat · `⌭⊠ : Int → Int → ⌭`
-//!   `n` copies of a byte · `⌭⌕ : ⌭ → Int → Optional<Int>` element
-//! - `⌭⇋ : Array<Int> → ⌭` · `⌭⇌ : ⌭ → Array<Int>` (elements in 0..=255)
-//! - `⌭⌘ : Str → ⌭` UTF-8 encode · `⌭⍕ : ⌭ → Result<Str, Str>` strict decode
+//!   `n` copies of a byte · `⌭⌕ : ⌭ → Int → ⦰<Int>` element
+//! - `⌭⇋ : [Int] → ⌭` · `⌭⇌ : ⌭ → [Int]` (elements in 0..=255)
+//! - `⌭⌘ : Str → ⌭` UTF-8 encode · `⌭⍕ : ⌭ → ✓<Str, Str>` strict decode
 
 use super::marshal::{
     adt, array_of, bytes_arg, count_arg, func, int_arg, invalid, optional, optional_of, result_of,
@@ -24,7 +24,7 @@ fn bytes(data: Vec<u8>) -> Value {
     Value::Bytes(Rc::new(data))
 }
 
-/// `n` as a byte, or `InvalidOperation`: `⌭` elements are `0..=255`.
+/// `n` as a byte, or `☇∄`: `⌭` elements are `0..=255`.
 fn byte(op: &str, n: i64) -> Result<u8, obfusku_runtime::eval::Raised> {
     u8::try_from(n).map_err(|_| invalid(format!("'{op}' expects a byte in 0..=255, found {n}")))
 }

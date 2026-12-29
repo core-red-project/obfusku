@@ -88,7 +88,7 @@ pub fn take_trace() -> Vec<TraceFrame> {
 }
 
 /// Caps nested evaluation frames on this thread; exceeding it raises a
-/// catchable `InvalidOperation` instead of overflowing the Rust stack.
+/// catchable `☇∄` instead of overflowing the Rust stack.
 ///
 /// The caller must size its stack for the limit it sets: the evaluator
 /// recurses on the Rust stack for everything that is not a tail call.

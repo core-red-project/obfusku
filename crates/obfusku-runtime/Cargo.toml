@@ -10,8 +10,8 @@ repository.workspace = true
 documentation.workspace = true
 
 [dependencies]
-obfusku-core = { version = "1.1.0", path = "../obfusku-core" }
-obfusku-diagnostics = { version = "1.1.0", path = "../obfusku-diagnostics" }
+obfusku-core = { version = "2.0.0", path = "../obfusku-core" }
+obfusku-diagnostics = { version = "2.0.0", path = "../obfusku-diagnostics" }
 rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
 
 [lints]

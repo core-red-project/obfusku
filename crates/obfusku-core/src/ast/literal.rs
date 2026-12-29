@@ -10,7 +10,7 @@ use crate::types::Type;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Literal {
     /// A 64-bit signed integer. Arithmetic on it is checked and raises
-    /// `IntegerOverflow` rather than wrapping (`ADR-008`).
+    /// `☇⟁` rather than wrapping (`ADR-008`).
     Int(i64),
     /// An IEEE-754 double. Equality on it is exact (`SEMANTIC_CORE.md` §18),
     /// so `NaN` equals `NaN` is a defined result, not an accident of `f64`.

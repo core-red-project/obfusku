@@ -75,7 +75,11 @@ fn hash_value(value: &Value, state: &mut impl Hasher) {
                 pending.extend(m.sorted().into_iter().flat_map(|(k, v)| [k, v]));
             }
             // No equality in well-typed source, so no key.
-            Value::Unit | Value::Closure(_) | Value::Native(_) | Value::Cell(_) => {}
+            Value::Unit
+            | Value::Closure(_)
+            | Value::Native(_)
+            | Value::Cell(_)
+            | Value::Handle(_) => {}
         }
     }
 }

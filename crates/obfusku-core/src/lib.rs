@@ -13,7 +13,7 @@
 //! - [`ast`] — expressions, patterns, bindings, declarations and the
 //!   [`ast::Module`] that holds them (`SEMANTIC_CORE.md` §1, §9–§11);
 //! - [`types`] — the concrete, variable-free type vocabulary (§3, §12.1);
-//! - [`exception`] — the built-in `Exception` variants every program has (§15.2).
+//! - [`exception`] — the built-in `☈` variants every program has (§15.2).
 //!
 //! Besides the data, the crate offers the operations that are *about* the
 //! data and so have exactly one right implementation: [`ast::Expr::children`]

@@ -316,7 +316,7 @@ dependencies = [
 
 [[package]]
 name = "obfusku-cli"
-version = "1.1.0"
+version = "2.0.0"
 dependencies = [
  "mimalloc",
  "obfusku-core",
@@ -334,18 +334,18 @@ dependencies = [
 
 [[package]]
 name = "obfusku-core"
-version = "1.1.0"
+version = "2.0.0"
 dependencies = [
  "obfusku-diagnostics",
 ]
 
 [[package]]
 name = "obfusku-diagnostics"
-version = "1.1.0"
+version = "2.0.0"
 
 [[package]]
 name = "obfusku-fmt"
-version = "1.1.0"
+version = "2.0.0"
 dependencies = [
  "obfusku-diagnostics",
  "obfusku-syntax",
@@ -354,7 +354,7 @@ dependencies = [
 
 [[package]]
 name = "obfusku-lsp"
-version = "1.1.0"
+version = "2.0.0"
 dependencies = [
  "lsp-server",
  "lsp-types",
@@ -366,7 +366,7 @@ dependencies = [
 
 [[package]]
 name = "obfusku-runtime"
-version = "1.1.0"
+version = "2.0.0"
 dependencies = [
  "obfusku-core",
  "obfusku-diagnostics",
@@ -375,7 +375,7 @@ dependencies = [
 
 [[package]]
 name = "obfusku-syntax"
-version = "1.1.0"
+version = "2.0.0"
 dependencies = [
  "obfusku-core",
  "obfusku-diagnostics",
@@ -385,7 +385,7 @@ dependencies = [
 
 [[package]]
 name = "obfusku-typecheck"
-version = "1.1.0"
+version = "2.0.0"
 dependencies = [
  "obfusku-core",
  "obfusku-diagnostics",

@@ -14,7 +14,7 @@ use crate::variants::FieldCache;
 ///
 /// Subtrees that a closure or a branch re-enters (`body`, `handler`, arm
 /// results) are `Rc<Node>`, so entering them is a pointer clone and the
-/// trampoline can hold onto one without borrowing the original tree.
+/// compiler can hold onto one without borrowing the original tree.
 pub enum Node {
     /// A binder of the running function, by frame slot.
     Local(u32),

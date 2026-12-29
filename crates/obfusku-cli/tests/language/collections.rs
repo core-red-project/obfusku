@@ -388,3 +388,10 @@ fn functions_that_call_each_other_are_not_copied_without_end() {
     );
     assert!(matches!(v, obfusku_runtime::Value::Bool(true)));
 }
+
+#[test]
+fn an_array_says_whether_it_holds_a_value() {
+    let source = "a \u{2254} [(1, \"x\"), (2, \"y\")]\n\
+                  result \u{2254} \u{2355}([\u{2377}(a, (2, \"y\")), \u{2377}(a, (2, \"x\")), \u{2377}([], 1)])\n\u{2767}";
+    assert_eq!(run_str(source), "[\u{25c9}, \u{25ce}, \u{25ce}]");
+}

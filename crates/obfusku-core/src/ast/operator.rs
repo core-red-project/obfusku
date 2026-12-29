@@ -15,7 +15,7 @@ pub enum BinOp {
     Sub,
     /// Multiplication.
     Mul,
-    /// Division. Integer division by zero raises `DivisionByZero` (§15.3).
+    /// Division. Integer division by zero raises `☇÷` (§15.3).
     Div,
     /// Remainder, defined on `Int` only (§20.2).
     Mod,

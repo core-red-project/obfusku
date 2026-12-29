@@ -71,7 +71,7 @@ Expected to go stale; re-run periodically. Decision rationale lives in
 - General `Type`/`TypeApplication`/`FunctionType` grammar — → `spec/CONCRETE_SYMBOLIC_GRAMMAR.md` §9
 - NFC source normalization enforcement — → `spec/CONCRETE_SYMBOLIC_GRAMMAR.md` §2
 - Glyph purity (no ASCII operator aliases) — → `spec/GLYPH_SYSTEM_DESIGN.md` §1 · `spec/adr/ADR-014-glyph-purity.md`
-- No general loop construct, no `return`/early-exit form (by design) — → `spec/GLYPH_SYSTEM_DESIGN.md` §7.2
+- No `return`, `break` or `continue` (by design); loops are sugar for tail recursion — → `spec/adr/ADR-039-loops.md`
 - Obfusku Project model: `obfusku.toml` marker, nearest-ancestor discovery, bare-file fallback preserved — → `spec/adr/ADR-017-obfusku-project-model.md` · `spec/adr/ADR-020-obfusku-project-manifest.md`
 - Project-relative module resolution (whole-tree search by basename, ambiguity is a static error) — → `spec/adr/ADR-018-project-relative-module-resolution.md`
 

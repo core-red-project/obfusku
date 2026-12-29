@@ -2,13 +2,13 @@
 //!
 //! A native sees runtime [`Value`]s, not typed Rust arguments, because the
 //! checker already guaranteed the shapes. Every accessor here still returns
-//! `InvalidOperation` on a mismatch instead of panicking: a hand-written
+//! `☇∄` on a mismatch instead of panicking: a hand-written
 //! type scheme can drift from its closure (`natives.rs` explains why that
 //! is only caught by tests), and a wrong call must stay a catchable
 //! exception rather than abort the interpreter.
 //!
-//! Three groups: constructors for the ambient `List`/`Optional`/`Result`/
-//! `Failure` shapes, argument accessors, and the type-expression helpers
+//! Three groups: constructors for the ambient `⊘`/`⦰`/`✓`/
+//! `☇` shapes, argument accessors, and the type-expression helpers
 //! the schemes are written with.
 
 use obfusku_runtime::eval::Raised;
@@ -28,7 +28,7 @@ pub fn str_value(text: &str) -> Value {
     Value::Str(Text::from(text))
 }
 
-/// `Optional`: `Some` is `⧫ x`, `None` is `⦰`.
+/// `⦰`: `Some` is `⧫ x`, `None` is `⦰`.
 #[must_use]
 pub fn optional(v: Option<Value>) -> Value {
     // One allocation per tag and thread: a lookup in a loop builds these.
@@ -69,15 +69,15 @@ pub fn vec_from_list(op: &str, v: &Value) -> Result<Vec<Value>, Raised> {
     }
 }
 
-/// The built-in `Failure(tag, message)` value (`SEMANTIC_CORE.md` §15.2).
-/// Its two-`Str` shape must match the checker's hard-registered `Failure`.
+/// The built-in `☇(tag, message)` value (`SEMANTIC_CORE.md` §15.2).
+/// Its two-`Str` shape must match the checker's hard-registered `☇`.
 #[must_use]
 pub fn failure(tag: &str, message: &str) -> Value {
     adt("☇", vec![str_value(tag), str_value(message)])
 }
 
-/// The `Failure` tag for an OS error: permission problems are a distinct,
-/// catchable condition (`ADR-011`); everything else is a plain `IOError`.
+/// The `☇` tag for an OS error: permission problems are a distinct,
+/// catchable condition (`ADR-011`); everything else is a plain `⌁⌬`.
 #[must_use]
 pub fn io_error_tag(e: &std::io::Error) -> &'static str {
     if e.kind() == std::io::ErrorKind::PermissionDenied {
@@ -93,7 +93,7 @@ pub fn io_fail(op: &str, e: &std::io::Error) -> Raised {
     Raised(failure(io_error_tag(e), &format!("{op}: {e}")))
 }
 
-/// An `InvalidOperation` exception carrying `message`. Reaching it means a
+/// An `☇∄` exception carrying `message`. Reaching it means a
 /// native was called with a value its scheme forbids.
 #[must_use]
 pub fn invalid(message: impl AsRef<str>) -> Raised {
@@ -116,7 +116,7 @@ pub fn count_arg(op: &str, what: &str, n: i64) -> Result<usize, Raised> {
     Ok(count)
 }
 
-/// `v` as `Str`, or `InvalidOperation` naming `op`.
+/// `v` as `Str`, or `☇∄` naming `op`.
 pub fn str_arg<'a>(op: &str, v: &'a Value) -> Result<&'a str, Raised> {
     match v {
         Value::Str(t) => Ok(t),
@@ -132,7 +132,7 @@ pub fn text_arg<'a>(op: &str, v: &'a Value) -> Result<&'a Text, Raised> {
     }
 }
 
-/// `v` as `Int`, or `InvalidOperation` naming `op`.
+/// `v` as `Int`, or `☇∄` naming `op`.
 pub fn int_arg(op: &str, v: &Value) -> Result<i64, Raised> {
     match v {
         Value::Int(i) => Ok(*i),
@@ -140,7 +140,7 @@ pub fn int_arg(op: &str, v: &Value) -> Result<i64, Raised> {
     }
 }
 
-/// `v` as bytes, or `InvalidOperation` naming `op`.
+/// `v` as bytes, or `☇∄` naming `op`.
 pub fn bytes_arg<'a>(op: &str, v: &'a Value) -> Result<&'a [u8], Raised> {
     match v {
         Value::Bytes(b) => Ok(b),
@@ -181,7 +181,7 @@ pub fn list_of(t: Type) -> Type {
     Type::Adt("⊘".to_string(), vec![t])
 }
 
-/// `Optional t`.
+/// `⦰<t>`.
 #[must_use]
 pub fn optional_of(t: Type) -> Type {
     Type::Adt("⦰".to_string(), vec![t])

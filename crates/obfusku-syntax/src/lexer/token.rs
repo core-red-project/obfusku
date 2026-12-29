@@ -60,7 +60,7 @@ pub enum TokenKind {
     Wildcard,
     /// `.`: record field access and update.
     Dot,
-    /// `☈`: declares a variant of the open `Exception` type.
+    /// `☈`: declares a variant of the open `☈` type.
     ExceptionDecl,
     /// `(`
     LParen,

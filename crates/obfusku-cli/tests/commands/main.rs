@@ -14,4 +14,5 @@ mod programs;
 mod repl;
 mod run;
 mod spawn;
+mod tasks;
 mod test_runner;

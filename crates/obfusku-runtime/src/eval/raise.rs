@@ -18,13 +18,13 @@ pub struct Raised(pub Value);
 /// The result of evaluating an expression.
 pub type EvalResult = Result<Value, Raised>;
 
-/// An `Exception` value with the given constructor and fields.
+/// An `☈` value with the given constructor and fields.
 fn exception(tag: &str, args: Vec<Value>) -> Value {
     Value::adt(Rc::from(tag), args)
 }
 
 /// The exception for a failure of the runtime itself, raised as an ordinary
-/// `InvalidOperation` rather than a separate control channel, so a surface
+/// `☇∄` rather than a separate control channel, so a surface
 /// `Catch` intercepts it exactly like a user `raise` (§15). Anchored at
 /// `span`.
 pub(super) fn err_value(span: Span, message: impl AsRef<str>) -> Value {
@@ -32,19 +32,19 @@ pub(super) fn err_value(span: Span, message: impl AsRef<str>) -> Value {
     exception("☇∄", vec![Value::Str(Text::from(message.as_ref()))])
 }
 
-/// `DivisionByZero`, for integer `÷` and `⌗` by zero.
+/// `☇÷`, for integer `÷` and `⌗` by zero.
 pub(super) fn division_by_zero(span: Span) -> Value {
     mark_raise(span);
     exception("☇÷", Vec::new())
 }
 
-/// `IntegerOverflow`, for a result outside `i64`.
+/// `☇⟁`, for a result outside `i64`.
 pub(super) fn integer_overflow(span: Span) -> Value {
     mark_raise(span);
     exception("☇⟁", Vec::new())
 }
 
-/// `NonExhaustiveMatch`. Defensive: the checker's exhaustiveness pass (§17)
+/// `☇⟡`. Defensive: the checker's exhaustiveness pass (§17)
 /// makes it unreachable for checked programs.
 pub(super) fn non_exhaustive_match() -> Value {
     exception("☇⟡", Vec::new())

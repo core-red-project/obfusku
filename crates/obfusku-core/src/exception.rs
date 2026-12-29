@@ -1,6 +1,6 @@
 //! The exceptions every program has (`SEMANTIC_CORE.md` §15.2).
 //!
-//! `Exception` is an *open* type: programs add variants with `☈`
+//! `☈` is an *open* type: programs add variants with `☈`
 //! (`ADR-026`). These five exist before any program is read, because the
 //! runtime itself raises them (overflow, division, a failed match, a runtime
 //! error) and the checker must know their shape to type a `☊` handler.
@@ -10,7 +10,7 @@
 //! their payload types, the runtime numbers them for the generated order)
 //! read one definition and cannot drift apart.
 
-/// `(tag, arity)` of each built-in `Exception` variant, in declaration order.
+/// `(tag, arity)` of each built-in `☈` variant, in declaration order.
 ///
 /// The order is observable: it is the generated ordering of the type
 /// (`ADR-025`), so an exception sorts by its position here.

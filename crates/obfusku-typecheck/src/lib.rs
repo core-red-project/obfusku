@@ -12,7 +12,7 @@
 //! 1. Duplicate binding names, and duplicate type names or constructor tags,
 //!    are rejected up front.
 //! 2. An ADT registry is built from the declarations: the module's own, the
-//!    imported ones, and the built-in `Exception`, `Array`, `Map` and `Set`.
+//!    imported ones, and the built-in `☈`, `Array`, `Map` and `Set`.
 //! 3. Each binding group is inferred in order with Algorithm W. A binding
 //!    generalizes only if it is a syntactic value, the value restriction
 //!    (§19.1) that keeps mutable cells monomorphic.

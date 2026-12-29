@@ -14,7 +14,8 @@
 //! | [`HMap`] | hash table, copied when shared (`ADR-037`) | `get`, `insert`, `remove` O(1) |
 //! | [`Text`] | rope, flattened lazily | `✚` O(1); one O(total) flatten on first read |
 //!
-//! They are `Rc`-based and so single-threaded, like the evaluator.
+//! They are `Rc`-based, so a value never crosses threads as it is: `parallel` copies
+//! it (`ADR-036`, `ADR-045`).
 
 mod hash;
 mod map;

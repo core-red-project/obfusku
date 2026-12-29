@@ -384,7 +384,7 @@ ReferenceForm        ::= "˚" name
 - **`ReadForm`** is what an ordinary, unmarked `Reference` to a name
   bound with `≔˚` (§8.1) desugars to — `MutRead(Var(name))`
   (`SEMANTIC_CORE.md` §12) — at every such use site.
-- **Cell parameters.** A parameter annotated `Cell ▷ T`, in a named
+- **Cell parameters.** A parameter annotated `˚ ▷ T`, in a named
   function or a lambda, is a mut-bound name inside the body: `c` reads,
   `c ⚙︎ v` rebinds the caller's cell, and `˚c` hands the cell on (also to a
   recursive call). Passing one in is written `f(˚x)`. Rebinding it from a
@@ -429,7 +429,7 @@ RaiseForm             ::= "☄" Expression
 CatchForm              ::= "☊" Expression Lambda
 ```
 
-`RaiseForm`'s operand must type-check as `Exception` (`SEMANTIC_CORE.md`
+`RaiseForm`'s operand must type-check as `☈` (`SEMANTIC_CORE.md`
 §15.2) — not enforced by this production, exactly as `ABSTRACT_GRAMMAR.md`
 §3.11 already stated for its own placeholder version. `CatchForm`'s
 `handler` is parsed as an ordinary `Expression` at the grammar level;
@@ -488,8 +488,8 @@ IndexExpr         ::= Expression "[" Expression "]"
   the syntax level, matching §9.1's "consumed primarily via combinators,
   never open destructuring" framing — reading one element by position,
   not splitting the sequence. `SEMANTIC_CORE.md` (per this slice's
-  amendment) specifies out-of-bounds indexing raises `Exception`'s
-  existing `InvalidOperation` variant — no new `Exception` variant
+  amendment) specifies out-of-bounds indexing raises `☈`'s
+  existing `☇∄` variant — no new `☈` variant
   needed for this.
 - **No index-assignment syntax exists, deliberately.** `Array<T>` is an
   ordinary immutable value type, exactly like every other value in this
@@ -657,7 +657,7 @@ TupleBody           ::= "(" Type ("," Type)* ")"
 ExceptionDeclaration ::= "☈" Variant
 ```
 
-`ExceptionDeclaration` adds one variant to the open `Exception` type
+`ExceptionDeclaration` adds one variant to the open `☈` type
 (`SEMANTIC_CORE.md` §15.2, `ADR-026`); it is a top-level declaration only.
 
 ```
@@ -721,13 +721,16 @@ uniform claim the grammar itself never actually accepted.)
 ```
 Type ::= BaseType | Tag | FunctionType | TypeApplication | "(" Type ")"
 BaseType        ::= "⟁" Width? | "⧆" Width? | "⌘" | "○" | "∅"
+                  | "⌭" | "⊘" | "⦰" | "✓" | "⍬" | "⍭" | "⧈" | "˚" | "☈" | "⋔" | "≋"
 FunctionType    ::= Type "→" Type              -- right-associative
 TypeApplication ::= Type "▷" Type              -- left-associative, tighter than "→"
+ArrayType       ::= "[" Type "]"               -- "[]" alone where "⊨" names the type
 ```
 
 ```
-x: Array ▷ Int              -- Array<Int>
-f: (Array ▷ Int) → Int      -- a function from Array<Int> to Int
+x: [⟁]                      -- an array of ⟁
+f: [⟁] → ⟁                  -- a function from an array of ⟁ to ⟁
+m: ⍬ ▷ ⌘ ▷ ⟁               -- a map from ⌘ to ⟁ (ADR-044)
 g: Int → Int → Int          -- curried, right-associative: Int → (Int → Int)
 ```
 
@@ -1031,7 +1034,7 @@ Shape ≔ { Circle(Real) ⟢ Rectangle(Real, Real) }
 ```
 
 ```
-xs: Array ▷ Int ≔ (1, 2, 3, 4)
+xs: [⟁] ≔ [1, 2, 3, 4]
 
 total ≔ xs
   ▷ filter(◈ > 0)
@@ -1093,7 +1096,7 @@ counter ≔˚ 0
    where the open question was settled rather than finding it silently
    gone.
 2. **Short standard names for generic wrapper types — resolved.**
-   `List` and `Optional` are implemented in
+   `⊘` and `⦰` are implemented in
    `crates/obfusku-cli/src/stdlib.obk` under their full spelled names
    (per `GLYPH_SYSTEM_DESIGN.md` §6.2's "ordinary spelled names, not
    sigils" finding), with symbolic constructors (`⊘`/`⁝`, `⦰`/`⧫` —
@@ -1129,5 +1132,5 @@ itself.
 
 ---
 
-*Last updated: 2026-10-15*
+*Last updated: 2026-12-29*
 

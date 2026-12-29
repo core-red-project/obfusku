@@ -590,6 +590,9 @@ ADR-042 adds the media `⊶` (connection), `⊷` (encrypted connection) and `⊸
 
 ADR-043 adds the medium `⏵` (a program): `⌁⇅⏵` runs one to its end.
 
+ADR-045 gives tasks (`⋔⊕ ⋔↓`) and channels (`≋⊕ ≋↑ ≋↓ ≋⊖`) the same
+direction marks on roots of their own: neither crosses the host boundary.
+
 Host-native failures keep using the existing tagged-failure mechanism
 (ADR-010) unchanged; this section only replaces the four natives'
 spelling, not their typing or failure behavior.
@@ -933,6 +936,7 @@ type without a function-typed part, rejected statically otherwise.
 | `⁝`, `⧫` | — | **New** | `Cons` (`List`), `Some` (`Optional`) construction (§10.3) |
 | `✓`, `✗` | — | **New, disjoint-outcome pair** | `Ok`/`Err` construction for `Result<T,E>` — peer family to `◉`/`◎` and `⊘`/`⦰`, never sharing meaning with either (§10.4) |
 | `⊡`, `⊟`, `⊞` | — | **New, squared-operator triad** | `Array` `map`/`filter`/`fold` — deliberately not `⟐`/`⌿`/`⌽`, no shared binding is possible (§10.5) |
+| `⍷` | — | **New** | whether a value is in an `Array`: `∈`, underlined for the ordered sequence; `[t] → t → ○`, `Eq t`, stops at the first match |
 | `#`, `⊙` | — | **New, unpaired** | `Array` `length`/`set` — different role from the transformation triad, not visually related to each other either (§10.5) |
 | `↗`, `↘` | — | **New, cognate pair** | `Int→Real`/`Real→Int` explicit conversion — deliberately not `⟁`/`⧆` (fixed type-position tokens) nor `↑`/`↓` (already claimed by the host-effect family) (§10.6) |
 | `˚` (mutability), postfix `⟳` role | — | **New / repositioned** | No modifier-role precedent in the old catalog at all (§4) |
@@ -964,5 +968,5 @@ handoff — see §1: Obfusku is glyph-pure, by design, not by omission.)
 
 ---
 
-*Last updated: 2026-10-15*
+*Last updated: 2026-12-29*
 

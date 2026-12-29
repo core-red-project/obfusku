@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 impl Checker {
     /// Closed types (an ADT, `Bool`) are exhaustive when every variant or
     /// value is covered; open ones (`Int`, `Real`, `Str`, an extensible
-    /// `Exception`) always need an irrefutable arm.
+    /// `☈`) always need an irrefutable arm.
     ///
     /// A function, cell, unit or still-unresolved scrutinee is accepted:
     /// there is nothing the arms could meaningfully enumerate.
@@ -192,7 +192,7 @@ mod tests {
         }
     }
 
-    /// `Result<t, e>` plus `Option<t>`: enough to nest one inside the other.
+    /// `✓<t, e>` plus `Option<t>`: enough to nest one inside the other.
     fn nested_checker() -> Checker {
         let param = |n: &str| CoreType::Param(n.to_string());
         let result = TypeDecl {

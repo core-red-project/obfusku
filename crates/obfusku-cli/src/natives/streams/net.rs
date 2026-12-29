@@ -1,7 +1,6 @@
 //! Connections, listening ports and the HTTP native (`ADR-042`).
 //!
-//! A program holds a handle as a number behind the opaque types `⊶` and `⊸`;
-//! the sockets stay here, in the thread that opened them.
+//! `⊶` and `⊸` are shared handles (`ADR-045`): any task may use one.
 
 use super::super::Natives;
 use super::super::marshal::{
@@ -15,13 +14,10 @@ use obfusku_runtime::{PMap, Value};
 use obfusku_typecheck::Type;
 use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
-use std::cell::RefCell;
-use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 /// How long connecting, one read or one write may take.
@@ -30,25 +26,25 @@ const PATIENCE: Duration = Duration::from_secs(30);
 const READ_LIMIT: usize = 1 << 20;
 
 /// A byte stream to a peer, encrypted or not.
-pub(super) trait Duplex: Read + Write {}
-impl<T: Read + Write> Duplex for T {}
+pub(super) trait Duplex: Read + Write + Send {}
+impl<T: Read + Write + Send> Duplex for T {}
 
-enum Handle {
-    Connection(Box<dyn Duplex>),
-    Listener(TcpListener),
+/// Empty once closed. Dropping the last holder closes what is left.
+type Connection = Mutex<Option<Box<dyn Duplex>>>;
+/// The listener is shared out so that waiting on it holds no lock.
+type Listener = Mutex<Option<Arc<TcpListener>>>;
+
+/// A poisoned lock still holds a usable socket.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-thread_local! {
-    static OPEN: RefCell<HashMap<i64, Handle>> = RefCell::new(HashMap::new());
-}
-
-/// Numbers are unique across threads, so a handle from one is never another's
-/// in a second.
-fn keep(handle: Handle) -> Value {
-    static NEXT: AtomicI64 = AtomicI64::new(1);
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    OPEN.with(|open| open.borrow_mut().insert(id, handle));
-    Value::Int(id)
+fn shared<'a, T: 'static>(op: &str, v: &'a Value) -> Result<&'a T, Raised> {
+    match v {
+        Value::Handle(handle) => handle.downcast_ref(),
+        _ => None,
+    }
+    .ok_or_else(|| invalid(format!("'{op}' expects a connection or a port")))
 }
 
 pub(super) fn net_fail(op: &str, error: impl std::fmt::Display) -> Raised {
@@ -56,7 +52,7 @@ pub(super) fn net_fail(op: &str, error: impl std::fmt::Display) -> Raised {
 }
 
 fn not_open(op: &str) -> Raised {
-    net_fail(op, "the handle is closed or belongs to another thread")
+    net_fail(op, "it is closed")
 }
 
 fn with_connection<T>(
@@ -64,17 +60,19 @@ fn with_connection<T>(
     handle: &Value,
     run: impl FnOnce(&mut dyn Duplex) -> io::Result<T>,
 ) -> Result<T, Raised> {
-    let id = int_arg(op, handle)?;
-    OPEN.with(|open| match open.borrow_mut().get_mut(&id) {
-        Some(Handle::Connection(stream)) => run(stream.as_mut()).map_err(|e| net_fail(op, e)),
-        _ => Err(not_open(op)),
-    })
+    match lock(shared::<Connection>(op, handle)?).as_mut() {
+        Some(stream) => run(stream.as_mut()).map_err(|e| net_fail(op, e)),
+        None => Err(not_open(op)),
+    }
 }
 
-fn close(op: &str, handle: &Value) -> Result<Value, Raised> {
-    let id = int_arg(op, handle)?;
-    let closed = OPEN.with(|open| open.borrow_mut().remove(&id));
+fn close<T: 'static>(op: &str, handle: &Value) -> Result<Value, Raised> {
+    let closed = lock(shared::<Mutex<Option<T>>>(op, handle)?).take();
     closed.map(|_| Value::Unit).ok_or_else(|| not_open(op))
+}
+
+fn connection_value(stream: Box<dyn Duplex>) -> Value {
+    Value::handle(Connection::new(Some(stream)))
 }
 
 fn port(op: &str, v: &Value) -> Result<u16, Raised> {
@@ -133,7 +131,7 @@ pub(super) fn open(host: &str, port: u16, secure: bool) -> Result<Box<dyn Duplex
 fn connect(op: &str, a: &[Value], secure: bool) -> Result<Value, Raised> {
     let host = str_arg(op, &a[0])?;
     let stream = open(host, port(op, &a[1])?, secure).map_err(|e| net_fail(op, e))?;
-    Ok(keep(Handle::Connection(stream)))
+    Ok(connection_value(stream))
 }
 
 /// The connection, listener and HTTP natives.
@@ -183,7 +181,7 @@ pub fn load() -> Natives {
         "⌁⊖⊶",
         func(connection(), Type::Unit),
         1,
-        Rc::new(|a| close("⌁⊖⊶", &a[0])),
+        Rc::new(|a| close::<Box<dyn Duplex>>("⌁⊖⊶", &a[0])),
     );
 
     r.add_mono(
@@ -194,7 +192,7 @@ pub fn load() -> Natives {
             let address = str_arg("⌁⊕⊸", &a[0])?;
             let bound = TcpListener::bind((address, port("⌁⊕⊸", &a[1])?))
                 .map_err(|e| net_fail("⌁⊕⊸", e))?;
-            Ok(keep(Handle::Listener(bound)))
+            Ok(Value::handle(Listener::new(Some(Arc::new(bound)))))
         }),
     );
     r.add_mono(
@@ -202,22 +200,20 @@ pub fn load() -> Natives {
         func(listener(), connection()),
         1,
         Rc::new(|a| {
-            let id = int_arg("⌁↓⊸", &a[0])?;
-            let accepted = OPEN.with(|open| match open.borrow().get(&id) {
-                Some(Handle::Listener(l)) => l
-                    .accept()
-                    .and_then(|(stream, _)| patient(&stream).map(|()| stream))
-                    .map_err(|e| net_fail("⌁↓⊸", e)),
-                _ => Err(not_open("⌁↓⊸")),
-            })?;
-            Ok(keep(Handle::Connection(Box::new(accepted))))
+            let listener = lock(shared::<Listener>("⌁↓⊸", &a[0])?).clone();
+            let (stream, _) = listener
+                .ok_or_else(|| not_open("⌁↓⊸"))?
+                .accept()
+                .map_err(|e| net_fail("⌁↓⊸", e))?;
+            patient(&stream).map_err(|e| net_fail("⌁↓⊸", e))?;
+            Ok(connection_value(Box::new(stream)))
         }),
     );
     r.add_mono(
         "⌁⊖⊸",
         func(listener(), Type::Unit),
         1,
-        Rc::new(|a| close("⌁⊖⊸", &a[0])),
+        Rc::new(|a| close::<Arc<TcpListener>>("⌁⊖⊸", &a[0])),
     );
 
     let headers = || map_of(Type::Str, Type::Str);

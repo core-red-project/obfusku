@@ -60,14 +60,14 @@ pub enum Expr {
     },
     /// §12 — reads the current contents of a cell.
     MutRead {
-        /// An expression of type `Cell<T>`.
+        /// An expression of type `˚<T>`.
         cell: Box<Expr>,
         /// The whole expression.
         span: Span,
     },
     /// §12 — replaces the cell's contents; evaluates to `Unit`.
     MutRebind {
-        /// An expression of type `Cell<T>`; evaluated first.
+        /// An expression of type `˚<T>`; evaluated first.
         cell: Box<Expr>,
         /// The new contents, of type `T`; evaluated second.
         new_value: Box<Expr>,
@@ -88,7 +88,7 @@ pub enum Expr {
     },
     /// §10 — selects the first arm whose pattern matches. Exhaustiveness is
     /// checked statically (§17); a fall-through at runtime raises
-    /// `NonExhaustiveMatch`.
+    /// `☇⟡`.
     Match {
         /// The value being inspected; evaluated once.
         scrutinee: Box<Expr>,
@@ -100,7 +100,7 @@ pub enum Expr {
     /// §15/§15.1 — raises `value`, unwinding dynamically to the nearest
     /// active [`Expr::Catch`].
     Raise {
-        /// An `Exception` (§15.2).
+        /// An `☈` (§15.2).
         value: Box<Expr>,
         /// The whole expression.
         span: Span,
@@ -174,9 +174,9 @@ pub enum Expr {
         span: Span,
     },
     /// §9.2 — evaluates `array` before `index`; an out-of-range index raises
-    /// `InvalidOperation` at runtime.
+    /// `☇∄` at runtime.
     Index {
-        /// An `Array<T>`.
+        /// An `[T]`.
         array: Box<Expr>,
         /// An `Int`.
         index: Box<Expr>,

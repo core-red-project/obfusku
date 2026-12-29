@@ -35,7 +35,7 @@ const I64_MIN_AS_F64: f64 = -9_223_372_036_854_775_808.0;
 /// exclusive because `i64::MAX` itself is not exactly representable as `f64`.
 const I64_MAX_EXCLUSIVE_AS_F64: f64 = 9_223_372_036_854_775_808.0;
 
-/// The built-in `IntegerOverflow` exception (`ADR-008`): arithmetic that
+/// The built-in `☇⟁` exception (`ADR-008`): arithmetic that
 /// leaves `i64` raises instead of wrapping, so a wrong answer is never silent.
 fn integer_overflow() -> Raised {
     Raised(Value::adt(Rc::from("☇⟁"), vec![]))
@@ -61,7 +61,7 @@ type RealFn = fn(f64) -> f64;
 type RealOp = fn(f64, f64) -> f64;
 
 /// Exponentiation by squaring; every multiply is checked, so an overflow
-/// anywhere raises `IntegerOverflow`.
+/// anywhere raises `☇⟁`.
 fn int_pow(base: i64, exp: i64) -> Result<i64, Raised> {
     if exp < 0 {
         return Err(invalid(format!(
@@ -81,7 +81,7 @@ fn int_pow(base: i64, exp: i64) -> Result<i64, Raised> {
     Ok(acc)
 }
 
-/// Shift counts outside `0..=63` raise `InvalidOperation` instead of being
+/// Shift counts outside `0..=63` raise `☇∄` instead of being
 /// masked, so a shift by 64 is an error and not a silent shift by 0.
 fn shift_count(op: &str, n: i64) -> Result<u32, Raised> {
     match u32::try_from(n) {
@@ -92,7 +92,7 @@ fn shift_count(op: &str, n: i64) -> Result<u32, Raised> {
     }
 }
 
-/// `v` as `Real`, or `InvalidOperation` naming `op`.
+/// `v` as `Real`, or `☇∄` naming `op`.
 fn real_arg(op: &str, v: &Value) -> Result<f64, Raised> {
     match v {
         Value::Real(r) => Ok(*r),

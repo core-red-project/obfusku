@@ -93,6 +93,7 @@ fn open(v: &Value, out: &mut String, pending: &mut Vec<Part>) {
         Value::Unit => out.push('∅'),
         Value::Closure(_) => out.push_str("<function>"),
         Value::Native(f) => drop(write!(out, "<native {}>", f.name)),
+        Value::Handle(_) => out.push_str("<handle>"),
         Value::Cell(c) => {
             out.push_str("˚(");
             pending.extend([Part::Value(c.borrow().clone()), text(")")]);

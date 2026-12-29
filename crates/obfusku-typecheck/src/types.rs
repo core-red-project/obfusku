@@ -59,19 +59,19 @@ impl Type {
         Type::Function(Box::new(param), Box::new(result))
     }
 
-    /// The cell type `Cell<inner>`.
+    /// The cell type `˚<inner>`.
     #[must_use]
     pub fn cell(inner: Type) -> Type {
         Type::Cell(Box::new(inner))
     }
 
-    /// The built-in `Array<element>` (§9.2).
+    /// The built-in `[element]` (§9.2).
     #[must_use]
     pub fn array(element: Type) -> Type {
         Type::Adt(ARRAY.to_string(), vec![element])
     }
 
-    /// The built-in open `Exception` type (§15.2).
+    /// The built-in open `☈` type (§15.2).
     #[must_use]
     pub fn exception() -> Type {
         Type::Adt(EXCEPTION.to_string(), Vec::new())
@@ -167,7 +167,7 @@ impl Type {
         })
     }
 
-    /// Human-readable rendering for diagnostics, e.g. `Cell<Int>` or
+    /// Human-readable rendering for diagnostics, e.g. `˚<Int>` or
     /// `Int → Int`.
     ///
     /// An unresolved variable prints as `?`: a reader looking at their own

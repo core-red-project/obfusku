@@ -2,7 +2,7 @@
 
 ![Obfusku banner](docs/assets/obfusku-banner.png)
 
-![Version](https://img.shields.io/badge/version-1.1.0-blue)
+![Version](https://img.shields.io/badge/version-2.0.0-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
 [![CI](https://github.com/core-red-project/obfusku/actions/workflows/ci.yml/badge.svg)](https://github.com/core-red-project/obfusku/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)
@@ -56,6 +56,7 @@ Part of the Core Red Project realm within the Sxnnyside Project ecosystem.
 - **Ambient Functional Prelude**: Zero-dependency standard library (`stdlib.obk`) providing inductive collections (`⊘ ▷ t`) and verified higher-order combinators (`map`, `filter`, `fold`) out of the box, visible to every module.
 - **Sandboxed Capability I/O**: Host interface providing console streaming (`print`), terminal input (`readLine`), and path-validated filesystem primitives (`readFile`, `writeFile`) scoped securely to entry directory roots.
 - **Networking**: TCP and TLS connections (`⌁⊕⊶`, `⌁⊕⊷`), listening ports (`⌁⊕⊸`) and an HTTP client (`⌁⇅`), granted by the `net` capability.
+- **Tasks and channels**: `⋔⊕` starts a task on its own thread and `≋` channels carry values between tasks.
 - **Programs**: `⌁⇅⏵` runs another program without a shell, granted by the `run` capability.
 - **Deterministic Formatter**: Dedicated `obfusku-fmt` engine that canonizes source layout, operator precedence spacing, and semantic indentation with strict roundtrip fidelity.
 - **Profiler and Debugger**: `obfusku profile` samples where the time goes; `obfusku debug` steps with breakpoints, locals and the call chain.

@@ -15,10 +15,14 @@
 //!
 //! The generator is xorshift64* seeded from the clock and process id: fast
 //! and dependency-free, but **not cryptographic** — never for tokens or keys.
+//!
+//! The submodules hold the network (`net`, with its HTTP client; `ADR-042`)
+//! and tasks and channels (`task`; `ADR-045`).
 
 mod http;
 pub(super) mod net;
 pub(super) mod spawn;
+pub(super) mod task;
 
 use super::Natives;
 use super::marshal::{

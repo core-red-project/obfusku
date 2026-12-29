@@ -8,13 +8,13 @@
 //! - `⌁↓⌬ : ⌘ → ⌘` read file · `⌁↑⌬ : ⌘ → ⌘ → ∅` write file ·
 //!   `⌁⊕⌬ : ⌘ → ⌘ → ∅` append · `⌁⊖⌬ : ⌘ → ∅` remove file ·
 //!   `⌁⇄⌬ : ⌘ → ⌘ → ∅` move · `⌁⧉⌬ : ⌘ → ⌘ → ∅` copy
-//! - `⌁↓⌂ : ⌘ → List<⌘>` sorted directory entries · `⌁↑⌂ : ⌘ → ∅` create
+//! - `⌁↓⌂ : ⌘ → ⊘<⌘>` sorted directory entries · `⌁↑⌂ : ⌘ → ∅` create
 //!   directories · `⌁⊖⌂ : ⌘ → ∅` remove a directory tree (never the root)
 //! - `⌁⍰⌬ : ⌘ → ○` exists · `⌁⍰⌂ : ⌘ → ○` is a directory ·
 //!   `⌁⍰⌭ : ⌘ → ⟁` size in bytes · `⌁⍰⧗ : ⌘ → ⟁` modified, ms since epoch
 //! - `⌁↓⌭ : ⌘ → ⌭` / `⌁↑⌭ : ⌘ → ⌭ → ∅` read / write bytes
 //!
-//! An escaping path raises `Failure("PermissionDenied", …)`; any other OS
+//! An escaping path raises `☇("⌁⊘", …)`; any other OS
 //! error maps through `io_error_tag`.
 
 use super::Natives;
@@ -90,7 +90,7 @@ pub(crate) fn resolve_within_root(root: &Path, user_path: &str) -> Option<PathBu
     Some(resolved)
 }
 
-/// The argument `v` as a path inside `root`, or `PermissionDenied`.
+/// The argument `v` as a path inside `root`, or `⌁⊘`.
 fn within(root: &Path, op: &str, v: &Value) -> Result<PathBuf, Raised> {
     let path = str_arg(op, v)?;
     resolve_within_root(root, path).ok_or_else(|| {

@@ -9,8 +9,10 @@ use crate::value::{ClosureData, Group, NativeFn, Value};
 use crate::variants::FieldCache;
 use obfusku_diagnostics::Span;
 use rust_decimal::Decimal;
+use std::any::Any;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// A value as plain data.
 pub(super) enum Packed {
@@ -35,6 +37,7 @@ pub(super) enum Packed {
         captured: Vec<Packed>,
         group: Option<(Vec<usize>, Vec<Packed>)>,
     },
+    Handle(Arc<Box<dyn Any + Send + Sync>>),
     /// A host function, found again by name.
     Native(String, Vec<Packed>),
 }
@@ -147,6 +150,7 @@ impl Packer {
                 },
             },
             Value::Native(n) => Packed::Native(n.name.to_string(), self.values(&n.args)?),
+            Value::Handle(h) => Packed::Handle(Arc::clone(h)),
             Value::Cell(_) => return Err("a mutable cell cannot cross threads"),
         })
     }
@@ -375,6 +379,7 @@ impl<'a> Unpacker<'a> {
                 }))
             }
             Packed::Native(name, args) => Value::Native(self.native(name, args)?),
+            Packed::Handle(h) => Value::Handle(Arc::clone(h)),
         })
     }
 

@@ -69,7 +69,7 @@ impl Type {
             .fold(ret, |acc, p| Type::function(p, acc))
     }
 
-    /// The cell type `Cell<inner>`.
+    /// The cell type `˚<inner>`.
     #[must_use]
     pub fn cell(inner: Type) -> Type {
         Type::Cell(Box::new(inner))
@@ -136,7 +136,7 @@ impl Type {
     }
 }
 
-/// Renders in the same words diagnostics use (`Int`, `String`, `Cell<Int>`,
+/// Renders in the same words diagnostics use (`Int`, `String`, `˚<Int>`,
 /// `Option<Int>`), so a message built from a Core type reads like one built by
 /// the checker.
 impl fmt::Display for Type {

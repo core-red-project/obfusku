@@ -37,7 +37,7 @@ pub struct VariantMeta {
 #[derive(Default)]
 struct Table {
     variants: HashMap<String, VariantMeta>,
-    /// Variants declared so far per type name — `Exception` grows as
+    /// Variants declared so far per type name — `☈` grows as
     /// modules declare their own (`ADR-026`).
     counts: HashMap<String, usize>,
 }
@@ -49,7 +49,7 @@ thread_local! {
 }
 
 impl Table {
-    /// The constructors every program has: the built-in `Exception`s the
+    /// The constructors every program has: the built-in `☈`s the
     /// evaluator itself raises.
     fn builtin() -> Table {
         let mut t = Table::default();
@@ -60,7 +60,7 @@ impl Table {
     }
 
     /// Adds or replaces `tag`. A tag already known to `adt` keeps its
-    /// ordinal (an `Exception` extension is re-registered by every module
+    /// ordinal (an `☈` extension is re-registered by every module
     /// that imports it); a new one takes the next.
     fn add(&mut self, adt: &str, tag: &str, field_names: Option<Vec<String>>) {
         let ordinal = if let Some(existing) = self.variants.get(tag) {
@@ -103,14 +103,14 @@ pub(crate) fn type_key(value: &Value) -> Option<Cow<'static, str>> {
             let found = TABLE.with(|t| t.borrow().variants.get(&*adt.tag).map(|v| v.adt.clone()));
             return found.map(|name| Cow::Owned(name.to_string()));
         }
-        Value::Closure(_) | Value::Native(_) | Value::Cell(_) => return None,
+        Value::Closure(_) | Value::Native(_) | Value::Cell(_) | Value::Handle(_) => return None,
     };
     ty.key().map(|k| Cow::Owned(k.to_string()))
 }
 
 /// Records every constructor of `decls`. A type declared again (another
 /// program evaluated on this thread) replaces the earlier declaration of
-/// the same name; `Exception` only ever gains variants.
+/// the same name; `☈` only ever gains variants.
 pub fn register(decls: &[TypeDecl]) {
     GENERATION.set(GENERATION.get() + 1);
     TABLE.with(|t| {

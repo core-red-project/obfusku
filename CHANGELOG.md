@@ -9,42 +9,49 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-29
+
+### Breaking
+
+- Built-in types are written with glyphs: `[t]`, `⊘`, `⦰`, `✓`, `⍬`, `⍭`, `⧈`, `˚` and `☈` replace `Array`, `List`, `Optional`, `Result`, `Map`, `Set`, `Hash`, `Cell` and `Exception` (`ADR-044`).
+- Built-in errors are `☇ ☇÷ ☇⟁ ☇⟡ ☇∄` (were `Failure`, `DivisionByZero`, `IntegerOverflow`, `NonExhaustiveMatch`, `InvalidOperation`), and their tags are `"⌁⌬"`, `"⌁⊘"`, `"⌁∅"` (were `"IOError"`, `"PermissionDenied"`, `"EOF"`) (`ADR-044`).
+- Maps, sets and hash maps print as `⍬[…]`, `⍭[…]` and `⧈[…]`.
+- A `(` or `[` that begins a line no longer calls or indexes the expression above it (`ADR-038`).
+- Embedders: `Value` gains `Handle`, `Value::Adt` holds an `Rc<Adt>` (build it with `Value::adt`), `Value::Bytes` an `Rc<Vec<u8>>`, and `Capabilities` gains `net` and `run` and is no longer `Copy`.
+
 ### Added
 
-- Networking: TCP and TLS connections, listening ports and an HTTP client (`⊶ ⊷ ⊸ ⌁⇅`), gated by the `net` capability (`ADR-042`).
-- `⌁⇅⏵` runs another program, without a shell, gated by the `run` capability (`ADR-043`).
-- **Breaking:** built-in types, errors and error tags are written with glyphs, not English words (`ADR-044`).
-- `obfusku profile` and `obfusku debug` (`ADR-040`).
-- Small top-level functions are compiled into their callers, keeping their names in traces (`ADR-041`).
 - Loops: `↻ cond { … }`, `↻ { … } cond` and `∀ x ← array { … }` (`ADR-039`).
-- A loop runs as a jump, and a mutable variable nothing else can see is kept in a register.
 - Tuples of two to eight elements, `(a, b)`, as values, types and patterns (`ADR-038`).
-- A `(` or `[` that begins a line no longer calls or indexes the expression above it (`ADR-038`).
-- A benchmark against Lua, Python, Ruby and Node (`benches/compare/`).
-- Hash maps (`⧈`, `Hash ▷ k ▷ v`): the `Map` verbs on a table that lists in insertion order (`ADR-037`).
-- A `Cell ▷ T` parameter reads and rebinds (`⚙︎`) the caller's cell; `˚c` passes it on.
 - Interfaces: `⌬` declares one and `⊨` implements it for a type, with dispatch on the first argument (`ADR-034`).
-- `⇶`: a parallel map over an `Array` across the machine's cores (`ADR-036`).
 - 32 and 128-bit integers, 32-bit reals and 128-bit exact decimals: `⟁³²`, `⟁¹²⁸`, `⧆³²`, `⧆¹²⁸` (`ADR-033`).
-- `⍇`: the smallest key of a `Map` as an `Optional`, in O(log n), so a map can serve as a priority queue without listing every key (`⌸`).
-- Diagnostics catalog in [`docs/diagnostics.md`](docs/diagnostics.md) detailing all parser, typecheck, and runtime diagnostic codes with explanations, severity levels, and code examples.
-- Domain glossary in [`docs/glossary.md`](docs/glossary.md) standardizing canonical terminology across language syntax, types, evaluator, runtime capabilities, and tooling.
-- Workflow linting via `actionlint` in `Justfile` (`lint-workflows`, wired into `just check`).
-- Shell script linting via `shellcheck` and format checking via `shfmt` in `Justfile` (`lint-shell`, wired into `just check`).
+- Hash maps (`⧈ ▷ k ▷ v`): the map verbs on a table that lists in insertion order (`ADR-037`).
+- `⍷` says whether a value is in an array, stopping at the first match.
+- `⍇`: the smallest key of a `⍬` map as a `⦰`, in O(log n), so a map can serve as a priority queue without listing every key (`⌸`).
+- A `˚ ▷ T` parameter reads and rebinds (`⚙︎`) the caller's cell; `˚c` passes it on.
+- `⇶`: a parallel map over an array across the machine's cores (`ADR-036`).
+- Tasks (`⋔⊕`, `⋔↓`) and bounded channels (`≋⊕`, `≋↑`, `≋↓`, `≋⊖`), one system thread per task (`ADR-045`).
+- Networking: TCP and TLS connections, listening ports and an HTTP/1.1 client (`⊶ ⊷ ⊸ ⌁⇅`), gated by the `net` capability (`ADR-042`). Adds `rustls` with `aws-lc-rs`, and `rustls-native-certs`.
+- `⌁⇅⏵` runs another program, without a shell, gated by the `run` capability, which may list the programs allowed (`ADR-043`).
+- `obfusku profile` and `obfusku debug` (`ADR-040`).
+- A benchmark against Lua, Python, Ruby and Node (`benches/compare/`, `docs/BENCHMARKS.md`).
+- A catalog of diagnostics (`docs/diagnostics.md`) and a domain glossary (`docs/glossary.md`).
+- `just check` lints workflows (`actionlint`) and shell scripts (`shellcheck`, `shfmt`).
 
 ### Changed
 
-- Unshared arrays, maps and sets are updated in place, calls to top-level functions are direct and cheaper, and `⊙`, `⊕` and `#` are instructions: up to 5× faster on update-heavy programs (`docs/BENCHMARKS.md`).
 - Release binaries of `obfusku` are built with profile-guided optimization (`just pgo`).
+- Small top-level functions are compiled into their callers, keeping their names in traces (`ADR-041`).
+- A loop runs as a jump, and a mutable variable nothing else can see is kept in a register.
+- Unshared arrays, maps and sets are updated in place, calls to top-level functions are direct and cheaper, and `⊙`, `⊕` and `#` are instructions: up to 5× faster on update-heavy programs (`docs/BENCHMARKS.md`).
 - Rust 1.101 is the toolchain and minimum version; every crate now inherits it, and dependencies are updated.
 - Programs run on a register bytecode virtual machine instead of a tree-walking evaluator (`ADR-032`).
 - `obfusku bundle` embeds only the modules the entry module's imports lead to.
 - A run walks each module tree once, however many imports it resolves.
 - `⌽` and `⊞` pass both arguments to the folding function at once.
 - Faster evaluation: a chain of `λ` compiles to one function, so a saturated call allocates one frame; the CLI uses the `mimalloc` allocator, a prefix slice (`⌷ 0 n`) shares structure instead of copying the array, and value drops and native application do less work.
-- Faster collections: a native given all its arguments at once is called once, without a closure per argument, and mapping, filtering, folding, comparing and rendering an `Array` no longer copy it first.
+- Faster collections: a native given all its arguments at once is called once, without a closure per argument, and mapping, filtering, folding, comparing and rendering an array no longer copy it first.
 - A runtime value takes 16 bytes instead of 40, which cuts memory use by more than half on large arrays and speeds up evaluation (`ADR-031`).
-- `obfusku-runtime`: `Value::Adt` holds an `Rc<Adt>` (build it with `Value::adt`) and `Value::Bytes` an `Rc<Vec<u8>>`.
 - Each function activation uses one flat frame and a closure copies the values it uses, so `≔` allocates nothing and reading a variable is one indexed load (`ADR-031`).
 - A native given all its arguments by name is resolved when the program is compiled rather than at each call.
 - A record field access remembers where the field was, and `⍴` and `⊏` index a text once, so a character-by-character loop is no longer quadratic.
@@ -54,7 +61,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Standardized boolean field and parameter naming across all crates to predicate prefixes (`is_*`, `has_*`, `should_*`), including manifest `Capabilities` (`has_console`, `has_env`, `has_args`, `has_clock`, `has_random`, `has_exit`), `Binding` (`is_exported`), `ValueDeclaration` (`is_mutable`, `is_exported`), and `FunctionDeclaration` (`is_exported`).
 - Renamed generic filenames and internal identifiers (`infer/data.rs` → `infer/constructors.rs`, `language/data.rs` → `language/algebraic.rs`, `data` → `payload`/`buffer`, `tmp` → `scratch_dir`, `handler` → `handler_expr`, `info` → `variant_meta`) to domain-precise terms.
 - Every crate is documented to `missing_docs` level and reorganized into one module per file, with at most 10 files per folder; large test files are split into themed `tests/<theme>/` directories.
-- `obfusku-core` gains `exception::BUILTIN_EXCEPTIONS`, the single table of built-in `Exception` variants; syntax, typecheck and runtime derive from it instead of keeping copies.
+- `obfusku-core` gains `exception::BUILTIN_EXCEPTIONS`, the single table of built-in `☈` variants; syntax, typecheck and runtime derive from it instead of keeping copies.
 - `obfusku-runtime` exports `PVec`, `PMap` and `Text` from the crate root; the `pvec`, `pmap` and `text` module paths are gone.
 - `obfusku-fmt` no longer depends on `obfusku-diagnostics` at runtime; `obfusku-lsp` drops its direct core, syntax and typecheck dependencies.
 - Diagnostics and spans are built with `Diagnostic::{error, warning, note}`, `Span::new` and `Span::point` instead of struct literals.
@@ -65,26 +72,25 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- `obfusku fetch` refuses a lock file whose `rev` is not a commit hash; it used to reach `git`, where `--upload-pack=…` ran a command.
-- A program that defines `#` no longer breaks `∀`.
-- A function with `☊` updates arrays in place again instead of copying them.
-- CI on Windows: a newer `install-action`, and no unused import in the formatter's tests.
 - `obfusku fmt` keeps a comment next to the local binding or match arm it was written by, instead of moving it above the function.
 - A parameter named like a top-level `≔˚` cell, or a pattern binder like it, was read as a cell and failed to type.
-- A written `Cell ▷ T` annotation now names the built-in cell type; declaring a type called `Cell` is an error.
 - `✚`, `☠︎`, `✱`, `÷` and `⌗` infer an unknown left operand from the right one, so `λ(x) → x ✚ c` types.
 - A cycle through mutable cells was never freed (`ADR-035`).
 - The REPL echoed a synthesized exception constructor after a line that bound nothing.
-- `check`, `build` and the language server no longer execute imported modules.
-- Writing through a symbolic link whose target does not exist yet could leave the filesystem root.
-- A program could rewrite `obfusku.toml` or `obfusku.lock` and grant itself capabilities.
-- A fetched dependency could declare any folder on disk as a path dependency.
 - `just check` ignored `actionlint` failures.
 - Checking a module got quadratically slower with the number of functions.
 - Comparing or showing very deeply nested data overflowed the stack.
 - A failed `fmt --write` could leave the source truncated.
 - The REPL blamed the standard library when a name was bound twice.
 - A recursive function declared inside another function was never freed, so calling the outer one in a loop grew memory without bound.
+
+### Security
+
+- `obfusku fetch` refuses a lock file whose `rev` is not a commit hash; it used to reach `git`, where `--upload-pack=…` ran a command.
+- Writing through a symbolic link whose target does not exist yet could leave the filesystem root.
+- A program could rewrite `obfusku.toml` or `obfusku.lock` and grant itself capabilities.
+- A fetched dependency could declare any folder on disk as a path dependency.
+- `check`, `build` and the language server no longer execute imported modules.
 
 ## [1.1.0] — 2026-10-15
 
@@ -299,6 +305,7 @@ Initial stable baseline release of Obfusku, completing the architectural transit
 
 ---
 
-[Unreleased]: https://github.com/core-red-project/obfusku/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/core-red-project/obfusku/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/core-red-project/obfusku/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/core-red-project/obfusku/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/core-red-project/obfusku/releases/tag/v1.0.0

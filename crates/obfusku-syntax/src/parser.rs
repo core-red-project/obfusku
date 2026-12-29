@@ -97,6 +97,8 @@ fn starts_uppercase(name: &str) -> bool {
                         | '☇'
                         | '⊶'
                         | '⊸'
+                        | '⋔'
+                        | '≋'
                 )
         })
 }

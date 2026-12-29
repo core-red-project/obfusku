@@ -117,7 +117,7 @@ pub enum Expression {
         /// The whole expression.
         span: Span,
     },
-    /// §7.8: `"☄" Expression`. The operand must be an `Exception`; the
+    /// §7.8: `"☄" Expression`. The operand must be an `☈`; the
     /// checker enforces that, not the grammar.
     Raise(Box<Expression>, Span),
     /// §7.8: `"☊" Expression Lambda`.

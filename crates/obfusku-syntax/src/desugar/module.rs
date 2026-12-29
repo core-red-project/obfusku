@@ -139,8 +139,8 @@ fn lower_implement(lowerer: &mut Lowerer, out: &mut Output, decl: &surface::Impl
         }));
 }
 
-/// `ADR-026`: one more variant of the open `Exception` type, carried as a
-/// Core `TypeDecl` named `Exception` that the checker merges into the
+/// `ADR-026`: one more variant of the open `☈` type, carried as a
+/// Core `TypeDecl` named `☈` that the checker merges into the
 /// built-in one, plus its constructor.
 fn lower_exception(out: &mut Output, variant: &VariantDecl) {
     out.type_decls.push(core::TypeDecl {
@@ -200,8 +200,8 @@ fn lower_value_declaration(lowerer: &mut Lowerer, out: &mut Output, decl: &Value
 /// The checker's constraint for a value's annotation.
 ///
 /// A `˚` binding's expression is wrapped in `MutCell`, so its inferred type
-/// is `Cell<T>`, while the annotation names the *element* type
-/// (`x : ⟁ ≔˚ 0`, not `x : Cell<⟁> ≔˚ 0`). It is wrapped the same way, or it
+/// is `˚<T>`, while the annotation names the *element* type
+/// (`x : ⟁ ≔˚ 0`, not `x : ˚<⟁> ≔˚ 0`). It is wrapped the same way, or it
 /// would be a guaranteed mismatch instead of a real constraint.
 fn declared_value_type(decl: &ValueDeclaration) -> Option<Type> {
     decl.ty.as_ref().map(|annotation| {

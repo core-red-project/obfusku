@@ -4,7 +4,10 @@
 //! Values are not `Send`, so nothing is shared: what a worker needs is copied
 //! into a `Graph` of plain data and rebuilt on its own thread.
 
+mod task;
 mod transfer;
+
+pub use task::{channel, close, join, receive, send, spawn};
 
 use crate::cycles;
 use crate::eval::{EvalResult, Raised, apply_value, context};
@@ -35,6 +38,7 @@ thread_local! {
 /// Sets how workers of programs run from this thread get host functions.
 pub fn set_host(host: Host) {
     HOST.with(|h| *h.borrow_mut() = Some(host));
+    task::NATIVES.take();
 }
 
 fn failure(message: &str) -> Raised {
@@ -54,7 +58,7 @@ struct Outcome {
 /// # Errors
 ///
 /// What the lowest-indexed failing application raised, or
-/// `InvalidOperation` if something cannot be copied to another thread.
+/// `☇∄` if something cannot be copied to another thread.
 pub fn parallel_map(f: &Value, items: &PVec) -> EvalResult {
     if IS_WORKER.get() {
         let results = items
@@ -91,6 +95,10 @@ pub fn parallel_map(f: &Value, items: &PVec) -> EvalResult {
         IS_WORKER.set(true);
         crate::eval::set_recursion_limit(limit);
         variants::restore(&variants);
+        // A worker may start tasks and receive from channels (`ADR-045`).
+        if let Some(host) = &host {
+            set_host(host.clone());
+        }
         let natives = host.as_ref().map_or_else(HashMap::new, |h| h());
         {
             let mut unpacker = Unpacker::new(&graph, &natives);

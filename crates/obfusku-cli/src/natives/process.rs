@@ -5,9 +5,9 @@
 //! filesystem, so none needs a root (`filesystem.rs` owns that question).
 //!
 //! - `⌁↑ : ⌘ → ∅` print a line · `⌁↓ : ∅ → ⌘` read a line (EOF raises
-//!   `Failure("EOF", …)`) · `⌁↑⍉ : ⌘ → ∅` print a line to stderr
-//! - `⌁↓⌥ : ∅ → List<⌘>` program arguments (`run <file> -- <args>`; empty
-//!   for the REPL and `check`) · `⌁↓⎈ : ⌘ → Optional<⌘>` environment variable
+//!   `☇("⌁∅", …)`) · `⌁↑⍉ : ⌘ → ∅` print a line to stderr
+//! - `⌁↓⌥ : ∅ → ⊘<⌘>` program arguments (`run <file> -- <args>`; empty
+//!   for the REPL and `check`) · `⌁↓⎈ : ⌘ → ⦰<⌘>` environment variable
 //! - `⌁↯ : ⟁ → a` terminate with an exit code in `0..=255`
 //!
 //! `⌁↓` takes `∅` because `Apply` is arity-1: "no argument" is spelled with
@@ -25,7 +25,7 @@ use std::io::{BufRead, Write};
 use std::rc::Rc;
 
 /// Writes `text` and a newline. `println!` would panic on a closed pipe
-/// (`obfusku run … | head`); this reports it as a catchable `IOError`.
+/// (`obfusku run … | head`); this reports it as a catchable `⌁⌬`.
 fn emit_line(
     mut out: impl Write,
     op: &'static str,

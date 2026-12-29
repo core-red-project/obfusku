@@ -57,7 +57,7 @@ pub(super) fn reject_binding_clashes(
 /// constructor tag.
 ///
 /// Type names and constructor tags are separate namespaces, so a record or
-/// tuple may share its single variant's name with its type. `Exception` is
+/// tuple may share its single variant's name with its type. `☈` is
 /// exempt as a type name because declaring it extends the built-in one
 /// (`ADR-026`); its variant tags are still checked.
 pub(super) fn reject_type_clashes(type_decls: &[TypeDecl]) -> Result<(), Vec<Diagnostic>> {

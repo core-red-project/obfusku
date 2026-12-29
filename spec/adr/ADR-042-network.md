@@ -38,9 +38,8 @@ exchange. `⊶` and `⊸` also name the types of what they open.
 - TLS is `rustls`, trusting the certificate authorities the operating system lists.
 - Capability `net`: `false`, `"client"` (connect, `⌁⇅`) or `"all"` (listen
   too). As for the others, an undeclared key in `[capabilities]` is denied.
-- A `⊶` or `⊸` belongs to the thread that opened it, so a `⇶` worker cannot use
-  its caller's.
+- A `⊶` or `⊸` can be passed between threads (`ADR-045`).
 
 ## Consequences
 
-A server handles one connection at a time until the language has tasks.
+A server handles several connections at once with tasks (`ADR-045`).

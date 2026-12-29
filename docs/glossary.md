@@ -26,8 +26,8 @@
 - **Frame**: The registers of one function activation on the virtual machine's stack; a closure copies the outer values it uses.
 - **Mutable Cell (`≔˚`)**: An explicitly designated mutable memory location governed by `Cell<T>` invariance, separating mutable references from immutable bindings.
 - **Rebind (`⚙︎`)**: The in-place mutation operator modifying the contents of a mutable cell within lexical scope.
-- **Dynamic-Extent Exception**: Stack-unwinding error mechanism built around the open `Exception` sum type, raised via `☄` and caught via `☊`.
-- **Open Exception Variant (`☈`)**: Language keyword enabling modules to introduce new exception variants into the shared `Exception` type.
+- **Dynamic-Extent Exception**: Stack-unwinding error mechanism built around the open `☈` sum type, raised via `☄` and caught via `☊`.
+- **Open Exception Variant (`☈`)**: Language keyword enabling modules to introduce new exception variants into the shared `☈` type.
 - **Ambient Prelude**: The standard library (`stdlib.obk`) loaded implicitly into the root environment of every module without explicit import syntax.
 
 ## Project & Tooling Architecture

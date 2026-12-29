@@ -5,22 +5,24 @@
 //! leaves its argument untouched. Keys order by the generated total order
 //! (`obfusku_runtime::ops::cmp_total`), so `Map`/`Set` need `Ord` keys.
 //!
-//! List — `⟐`/`⌿`/`⌽` map / filter / fold, over `List<t>` (`ADR-028`).
+//! `⊘` — `⟐`/`⌿`/`⌽` map / filter / fold, over `⊘<t>` (`ADR-028`).
 //!
-//! Array — `GLYPH_SYSTEM_DESIGN.md` §10.5, §10.7:
-//! - `# : Array<t> → Int` length · `⊙ : Array<t> → Int → t → Array<t>` set
+//! `[t]` — `GLYPH_SYSTEM_DESIGN.md` §10.5, §10.7:
+//! - `# : [t] → Int` length · `⊙ : [t] → Int → t → [t]` set
 //! - `⊡`/`⊟`/`⊞` map / filter / fold
-//! - `⊕ : Array<t> → t → Array<t>` push · `⍪ : Array<t> → Array<t> → Array<t>` concat
-//! - `⌷ : Int → Int → Array<t> → Array<t>` slice (start, length; clamped)
-//! - `⍳ : Int → Array<Int>` range `0..n` · `⊠ : Int → t → Array<t>` replicate
-//! - `⍋ : Array<t> → Array<t>` stable ascending sort (`Ord t`)
-//! - `⇋ : List<t> → Array<t>` · `⇌ : Array<t> → List<t>`
+//! - `⊕ : [t] → t → [t]` push · `⍪ : [t] → [t] → [t]` concat
+//! - `⍷ : [t] → t → ○` contains (`Eq t`), stopping at the first match
+//! - `⌷ : Int → Int → [t] → [t]` slice (start, length; clamped)
+//! - `⍳ : Int → [Int]` range `0..n` · `⊠ : Int → t → [t]` replicate
+//! - `⍋ : [t] → [t]` stable ascending sort (`Ord t`)
+//! - `⇋ : ⊘<t> → [t]` · `⇌ : [t] → ⊘<t>`
 //!
-//! Map — `⍬` empty · `⊎` insert · `⊖` remove · `⌕` lookup (`Optional`) ·
+//! `⍬` map — `⍬` empty · `⊎` insert · `⊖` remove · `⌕` lookup (`⦰`) ·
 //! `⊛` size · `⌸` keys · `⌹` values ·
-//! `⍇` smallest key (`Optional`).
-//! Set — `⍭` empty · `⊌` insert · `⊝` remove · `∈` member · `⊚` size ·
+//! `⍇` smallest key (`⦰`).
+//! `⍭` set — `⍭` empty · `⊌` insert · `⊝` remove · `∈` member · `⊚` size ·
 //! `⌻` elements.
+//! `⧈` hash map — the map verbs, listed in insertion order (`hash`, `ADR-037`).
 
 use super::marshal::{
     array_of, count_arg, func, int_arg, invalid, list_from, list_of, map_of, optional, optional_of,
@@ -43,7 +45,7 @@ fn var(id: u32) -> Type {
     Type::Var(TypeVarId(id))
 }
 
-/// `v` as an `Array`, or `InvalidOperation` naming `op`.
+/// `v` as an `Array`, or `☇∄` naming `op`.
 fn array_arg(op: &str, v: &Value) -> Result<PVec, Raised> {
     match v {
         Value::Array(a) => Ok(a.clone()),
@@ -51,7 +53,7 @@ fn array_arg(op: &str, v: &Value) -> Result<PVec, Raised> {
     }
 }
 
-/// `v` as a `Map`, or `InvalidOperation` naming `op`.
+/// `v` as a `Map`, or `☇∄` naming `op`.
 fn map_arg(op: &str, v: &Value) -> Result<PMap, Raised> {
     match v {
         Value::Map(m) => Ok(m.clone()),
@@ -59,7 +61,7 @@ fn map_arg(op: &str, v: &Value) -> Result<PMap, Raised> {
     }
 }
 
-/// `v` as a `Set`, or `InvalidOperation` naming `op`.
+/// `v` as a `Set`, or `☇∄` naming `op`.
 fn set_arg(op: &str, v: &Value) -> Result<PMap, Raised> {
     match v {
         Value::Set(m) => Ok(m.clone()),
@@ -208,6 +210,17 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
                 out.push(apply_value(&a[0], x)?);
             }
             Ok(Value::Array(PVec::from_vec(out)))
+        }),
+    );
+    r.add(
+        "⍷",
+        &[0],
+        &[(0, Constraint::Eq)],
+        func(array_of(t.clone()), func(t.clone(), Type::Bool)),
+        2,
+        Rc::new(|a| {
+            let items = array_arg("⍷", &a[0])?;
+            Ok(Value::Bool(items.iter().any(|x| x.structural_eq(&a[1]))))
         }),
     );
     r.add(

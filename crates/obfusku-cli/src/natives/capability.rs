@@ -8,7 +8,7 @@
 //! - in the entry module, a use is a static error at the offending name
 //!   ([`denied_uses`]) — the author learns before anything runs;
 //! - anywhere else (imports, dependencies) the value is swapped for one that
-//!   raises `Failure("PermissionDenied", …)` ([`deny_natives`]), because a
+//!   raises `☇("⌁⊘", …)` ([`deny_natives`]), because a
 //!   dependency's source is not the author's to edit.
 //!
 //! Capabilities are coarse families, not per-native switches, so the
@@ -89,7 +89,7 @@ fn denial_message(name: &str, family: &str) -> String {
     )
 }
 
-/// A native that raises `PermissionDenied` when called, with the declared fix.
+/// A native that raises `⌁⊘` when called, with the declared fix.
 fn denial(name: &str, family: &str) -> Value {
     let message = denial_message(name, family);
     NativeFn::value(

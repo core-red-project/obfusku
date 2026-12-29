@@ -16,10 +16,10 @@
 //!
 //! | Module | Natives | Needs |
 //! |---|---|---|
-//! | `process` | console lines, arguments, environment, exit | arguments |
-//! | `streams` | stdin/stdout streams, clocks, dice (`ADR-027`) | – |
+//! | `process` | console lines, arguments, environment, exit, running programs (`ADR-043`) | arguments, `run` |
+//! | `streams` | stdin/stdout streams, clocks, dice (`ADR-027`), network (`ADR-042`), tasks and channels (`ADR-045`) | `net` for the network |
 //! | `filesystem` | files, directories, bytes (`ADR-011`, `ADR-024`) | a root |
-//! | `collections` | `List`/`Array`/`Map`/`Set` (`ADR-021`, `ADR-025`) | – |
+//! | `collections` | `⊘`, `[t]`, `⍬`, `⍭`, `⧈` (`ADR-021`, `ADR-025`, `ADR-037`) | – |
 //! | `numeric`, `text`, `bytes` | conversions and combinators (`ADR-023`, `ADR-027`) | – |
 //!
 //! `capability` filters the result by what `obfusku.toml` grants
@@ -59,6 +59,7 @@ pub fn load(fs_root: Option<&Path>, args: &[String]) -> Natives {
         streams::load(),
         streams::net::load(),
         streams::spawn::load(None),
+        streams::task::load(),
         collections::load(),
         numeric::load(),
         text::load(),

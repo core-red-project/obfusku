@@ -1,6 +1,6 @@
 //! What evaluation produces: [`Value`] and its function representations.
 //!
-//! `Optional` and `Result` are not variants here: they are ordinary
+//! `⦰` and `✓` are not variants here: they are ordinary
 //! user-declared ADTs (`SEMANTIC_CORE.md` §9, §19), so [`Value::Adt`] is all
 //! they need. Keeping the set of variants closed and small is what lets the
 //! generated equality, ordering and rendering (`ops`) be total functions.
@@ -9,10 +9,12 @@ use crate::eval::EvalResult;
 use crate::eval::Proto;
 use crate::persistent::{HMap, PMap, PVec, Text};
 use rust_decimal::Decimal;
+use std::any::Any;
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// A function written in Obfusku: code plus the environment it was created
 /// in (`SEMANTIC_CORE.md` §13).
@@ -149,6 +151,9 @@ pub enum Value {
     Hash(HMap),
     /// An immutable byte string (`⌭`, `ADR-027`).
     Bytes(Rc<Vec<u8>>),
+    /// What the host shares between threads: a task, a channel, a connection
+    /// (`ADR-045`). Equal only to itself.
+    Handle(Arc<Box<dyn Any + Send + Sync>>),
 }
 
 /// Frees a long `Cons` chain (or any deep ADT spine) without recursing.
@@ -194,6 +199,12 @@ fn drop_spine(adt: &mut Rc<Adt>) {
 }
 
 impl Value {
+    /// A [`Value::Handle`] on `shared`.
+    #[must_use]
+    pub fn handle(shared: impl Any + Send + Sync) -> Value {
+        Value::Handle(Arc::new(Box::new(shared)))
+    }
+
     /// The value built by constructor `tag` from `args`.
     #[must_use]
     pub fn adt(tag: impl Into<Rc<str>>, args: impl Into<Box<[Value]>>) -> Value {
@@ -269,6 +280,7 @@ fn eq_heads(a: &Value, b: &Value, rest: &mut Vec<(Value, Value)>) -> bool {
                 )
         }
         (Value::Bytes(a), Value::Bytes(b)) => a == b,
+        (Value::Handle(a), Value::Handle(b)) => Arc::ptr_eq(a, b),
         _ => false,
     }
 }

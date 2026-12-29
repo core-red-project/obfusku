@@ -8,7 +8,7 @@ use obfusku_runtime::{HMap, Value};
 use obfusku_typecheck::{Constraint, Type};
 use std::rc::Rc;
 
-/// `v` as a hash map, or `InvalidOperation` naming `op`.
+/// `v` as a hash map, or `☇∄` naming `op`.
 fn hash_arg(op: &str, v: &Value) -> Result<HMap, Raised> {
     match v {
         Value::Hash(m) => Ok(m.clone()),

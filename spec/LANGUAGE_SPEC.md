@@ -61,7 +61,7 @@ finds a genuine contradiction in an earlier one — as opposed to a gap, an
 underspecification, or a question the earlier document correctly deferred
 — the earlier document is edited directly to resolve it, with the
 resolution's reasoning kept in place (see, for example,
-`SEMANTIC_CORE.md`'s §15.3 correction of its own earlier division/`Result`
+`SEMANTIC_CORE.md`'s §15.3 correction of its own earlier division/`✓`
 example). This has already happened more than once during this
 specification's own construction. It is expected to keep happening as
 `spec/` is stress-tested further — that is a sign the process is working,
@@ -74,7 +74,7 @@ not a sign of instability.
 Named explicitly, so absence is never mistaken for an implied answer:
 
 - **Standard library contents and naming — resolved.** `List`,
-  `Optional`, and `Result` are implemented
+  `⦰`, and `✓` are implemented
   (`crates/obfusku-cli/src/stdlib.obk`) as ordinary generic ADTs with
   symbolic constructors (`GLYPH_SYSTEM_DESIGN.md` §10.3/§10.4). `Array`
   needed no wrapper-name decision — it is a Core primitive (§9.2), not
@@ -169,10 +169,12 @@ traversal is naturally inductive (`Cons`/`Nil`-shaped) and positional
 access does not come up.** Neither is a general-purpose default the
 other should be reached for out of habit.
 
-**This section changes no rule.** It does not add a loop construct (the
-language has none by design, `GLYPH_SYSTEM_DESIGN.md` §7.2) or any
-combinator. A shape that follows this guidance and keeps recurring —
-`zip`, `take`, `any`/`all`, `Optional`/`Result` combinators — is library
+**Loops (`ADR-039`).** `↻` and `∀` are sugar for tail recursion, so they cost
+what it costs. Use `∀` to act on each element of an `Array` in turn, and `↻`
+when mutable state reads better than parameters.
+
+**This section changes no rule.** It does not add any combinator. A shape that follows this guidance and keeps recurring —
+`zip`, `take`, `any`/`all`, `⦰`/`✓` combinators — is library
 work tracked in `docs/ROADMAP.md`.
 
 ---
@@ -186,5 +188,5 @@ raised and fixed there, as the normative specification is the sole source of tru
 
 ---
 
-*Last updated: 2026-10-15*
+*Last updated: 2026-12-29*
 

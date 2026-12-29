@@ -133,10 +133,8 @@ There is no separate statement category.
 - A block's value is its last expression.
 - `if`/`match` are expressions (§5).
 - Mutation is an expression whose value is the unit value.
-- There is no general loop construct: combinators over built-in
-  collections plus ADT-and-`match` recursion is the design, not a
-  placeholder awaiting a loop keyword (`GLYPH_SYSTEM_DESIGN.md` carries no
-  loop-delimiter glyph).
+- The Core has no loop: recursion with guaranteed tail calls is its only
+  iteration. The written loops `↻` and `∀` are sugar for it (`ADR-039`).
 - There is no `return`/early-exit form: the exceptional channel
   (`Raise`/`Catch`, `SEMANTIC_CORE.md` §15) is the only way to
   short-circuit; `GLYPH_SYSTEM_DESIGN.md` §7.2 states this has no place in
@@ -171,11 +169,11 @@ a "you can't pipe this, it's just a statement" exception to remember.
   undecidable once partial application constructs closures dynamically.
 - Collections are **homogeneous only** — `Array<T>` (composed as
   `T ▷ Array` per §2). No heterogeneous arrays.
-- **No universal null.** Absence is `Optional<T>` (`T ▷ Optional`), not a
+- **No universal null.** Absence is `⦰ ▷ T`, not a
   separate untyped value.
 - **Generics: small and deliberate.** Type parameters are allowed on
   user-defined ADTs and functions; no higher-kinded types, no macro-level
-  metaprogramming. This means `Array<T>`, `Optional<T>`, `Result<T, E>` are
+  metaprogramming. This means `[T]`, `⦰ ▷ T`, `✓ ▷ T ▷ E` are
   not magic built-ins — they're ordinary library-defined generic ADTs, using
   the exact same mechanism a user gets for `Box<T>`, `Tree<T>`, `Map<K, V>`.
   This removes the asymmetry flagged in review: there is one generic-type
@@ -243,7 +241,7 @@ Two distinct mechanisms, not one undifferentiated exception system:
   pattern matching or chained via `▷` combinators. Covers "this can
   reasonably fail" (parse, lookup, divide).
 - **Exceptional failure → an unwind mechanism** over the open
-  `Exception` type, for conditions a caller should not be expected to
+  `☈` type, for conditions a caller should not be expected to
   branch on at every call (contract violations, I/O failures, unreachable
   states). Programs add typed variants of their own with `☈`
   (`ADR-026`). Not used for ordinary control flow.
@@ -316,10 +314,9 @@ unrelated operations just to keep the "fixed meaning" rule technically true.
 1. **Glyph selection — resolved.** See `GLYPH_SYSTEM_DESIGN.md` for the
    chosen vocabulary and `CONCRETE_SYMBOLIC_GRAMMAR.md` for its concrete
    grammar.
-2. **Loop value semantics — resolved.** No general loop construct exists in
-   the Core: combinators over built-in collections plus `match`+recursion
-   over user ADTs is the design, not a placeholder. `GLYPH_SYSTEM_DESIGN.md`
-   accordingly carries no loop-delimiter glyphs.
+2. **Loop value semantics — resolved.** No loop construct exists in the Core.
+   The written loops (`ADR-039`) are statements with no value of their own,
+   desugared to tail recursion.
 3. **Recursion vs. fold-as-idiom — resolved, non-normatively.**
    Standard-library iteration idiom is written in `LANGUAGE_SPEC.md` §6.
 4. **CLI / artifact model — resolved.** `ADR-017`–`ADR-020` define the
@@ -333,5 +330,5 @@ unrelated operations just to keep the "fixed meaning" rule technically true.
 
 ---
 
-*Last updated: 2026-10-15*
+*Last updated: 2026-12-29*
 

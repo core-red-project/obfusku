@@ -133,7 +133,7 @@ impl Checker {
 /// Whether `expr` may generalize (§19.1).
 ///
 /// Only forms that cannot allocate a cell or run effects qualify, because a
-/// polymorphic mutable cell would let `Cell<t>` be written at one type and
+/// polymorphic mutable cell would let `˚<t>` be written at one type and
 /// read at another. A `Constructor` qualifies only when all its arguments do.
 pub(crate) fn is_syntactic_value(expr: &Expr) -> bool {
     match expr {

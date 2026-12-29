@@ -33,7 +33,7 @@ pub enum Declaration {
     /// file and splices the result in, and the desugarer lowers an import to
     /// nothing.
     Import(ImportDeclaration),
-    /// `"☈" Variant`: adds one variant to the open `Exception` type
+    /// `"☈" Variant`: adds one variant to the open `☈` type
     /// (`ADR-026`).
     Exception(VariantDecl),
     /// `"⌬" Tag "(" name ")" "{" … "}"` (`ADR-034`).

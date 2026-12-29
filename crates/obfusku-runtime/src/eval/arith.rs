@@ -9,7 +9,7 @@ use obfusku_diagnostics::Span;
 use std::cmp::Ordering;
 use std::rc::Rc;
 
-/// `Some(n)` as an `Int`, or `IntegerOverflow` when the operation had no
+/// `Some(n)` as an `Int`, or `☇⟁` when the operation had no
 /// representable result.
 ///
 /// `Int` is a fixed-width `i64`, and an unrepresentable result raises a
@@ -24,8 +24,8 @@ fn checked(result: Option<i64>, span: Span) -> EvalResult {
 
 /// Integer division or remainder.
 ///
-/// Zero is `DivisionByZero`. The one other unrepresentable case,
-/// `i64::MIN ÷ -1` (and the same for the remainder), is `IntegerOverflow`:
+/// Zero is `☇÷`. The one other unrepresentable case,
+/// `i64::MIN ÷ -1` (and the same for the remainder), is `☇⟁`:
 /// genuinely a different condition, not a second zero check (§15.3).
 fn divide(a: i64, b: i64, op: fn(i64, i64) -> Option<i64>, span: Span) -> EvalResult {
     if b == 0 {

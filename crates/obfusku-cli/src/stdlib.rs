@@ -7,7 +7,7 @@
 //! and leaves the host for what Obfusku cannot express: effects and types
 //! with no pattern form, which live in [`crate::natives`].
 //!
-//! Today the source declares the ambient ADTs `List`, `Optional`, `Result`
+//! Today the source declares the ambient ADTs `⊘`, `⦰`, `✓`
 //! and the `⌑` directory-entry type; the combinators over them are natives
 //! (`natives::collections`) because they call back into user functions.
 //!
