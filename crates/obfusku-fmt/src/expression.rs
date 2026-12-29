@@ -10,7 +10,9 @@ use crate::glyph::{
 };
 use crate::precedence::{Prec, operand_minimums};
 use crate::printer::Printer;
-use obfusku_syntax::ast::{Argument, BinOp, Expression, MatchArm, Parameter, Stage, UnOp};
+use obfusku_syntax::ast::{
+    Argument, BinOp, Expression, Loop, LoopKind, MatchArm, Parameter, Stage, Statement, UnOp,
+};
 
 impl Printer {
     /// Prints `e` at a position that needs at least `min` to appear bare.
@@ -70,8 +72,10 @@ impl Printer {
                 self.expression(value, Prec::BOTTOM);
             }
             Expression::Match {
-                scrutinee, arms, ..
-            } => self.match_expression(scrutinee, arms),
+                scrutinee,
+                arms,
+                span,
+            } => self.match_expression(scrutinee, arms, span.end as usize),
             Expression::BinaryOp { op, lhs, rhs, .. } => {
                 self.parenthesized_if(Prec::of_binary(*op) < min, |p| p.binary(*op, lhs, rhs));
             }
@@ -103,6 +107,13 @@ impl Printer {
             Expression::LocalValue { .. } | Expression::LocalFunctions { .. } => {
                 self.local_chain(e);
             }
+            Expression::Loop { looping, rest, .. } => {
+                if rest.is_some() {
+                    self.local_chain(e);
+                } else {
+                    self.loop_statement(looping);
+                }
+            }
         }
     }
 
@@ -113,7 +124,9 @@ impl Printer {
     pub(crate) fn operand(&mut self, e: &Expression, min: Prec) {
         let brings_own_parentheses = matches!(
             e,
-            Expression::LocalValue { .. } | Expression::LocalFunctions { .. }
+            Expression::LocalValue { .. }
+                | Expression::LocalFunctions { .. }
+                | Expression::Loop { rest: Some(_), .. }
         );
         if Prec::of_expression(e) < min && !brings_own_parentheses {
             self.parenthesized(|p| p.expression(e, Prec::BOTTOM));
@@ -146,7 +159,10 @@ impl Printer {
     }
 
     fn application(&mut self, callable: &Expression, args: &[Argument]) {
-        self.operand(callable, Prec::ATOM);
+        // A tuple is its arguments alone.
+        if !matches!(callable, Expression::Reference(tag, _) if tag.starts_with('(')) {
+            self.operand(callable, Prec::ATOM);
+        }
         self.parenthesized(|p| {
             p.separated(args, ", ", |p, arg| match arg {
                 Argument::Expr(e) => p.expression(e, Prec::BOTTOM),
@@ -165,21 +181,86 @@ impl Printer {
     }
 
     /// `⟡ scrutinee {` one arm per line, one level deeper `}`.
-    fn match_expression(&mut self, scrutinee: &Expression, arms: &[MatchArm]) {
+    fn match_expression(&mut self, scrutinee: &Expression, arms: &[MatchArm], end: usize) {
         self.push(MATCH);
         self.push(' ');
         self.operand(scrutinee, Prec::ATOM);
         self.push_str(" {\n");
         let at = self.depth();
         self.nested(|p| {
-            p.separated(arms, &format!(" {ARM_SEPARATOR}\n"), |p, arm| {
-                p.indent(at + 1);
-                p.pattern(&arm.pattern);
-                p.spaced(ARROW);
-                p.expression(&arm.result, Prec::BOTTOM);
-            });
+            for (i, arm) in arms.iter().enumerate() {
+                if i > 0 {
+                    p.push('\n');
+                }
+                let start = arm.pattern.span().start as usize;
+                let end = arm.result.span().end as usize;
+                p.anchored(start, end, at + 1, |p| {
+                    p.pattern(&arm.pattern);
+                    p.spaced(ARROW);
+                    p.expression(&arm.result, Prec::BOTTOM);
+                });
+                // Before any comment, which would swallow it.
+                if i + 1 < arms.len() {
+                    p.push(' ');
+                    p.push_str(ARM_SEPARATOR);
+                }
+                p.trailing_comment(end);
+            }
         });
         self.push('\n');
+        self.comment_lines(end, at + 1);
+        self.indent(at);
+        self.push('}');
+    }
+
+    /// `↻ …` or `∀ …`, its body one statement per line.
+    fn loop_statement(&mut self, looping: &Loop) {
+        match &looping.kind {
+            LoopKind::While(condition) => {
+                self.push_str("↻ ");
+                self.expression(condition, Prec::BOTTOM);
+                self.push(' ');
+                self.loop_body(&looping.body);
+            }
+            LoopKind::DoWhile(condition) => {
+                self.push_str("↻ ");
+                self.loop_body(&looping.body);
+                self.push(' ');
+                self.expression(condition, Prec::BOTTOM);
+            }
+            LoopKind::For { name, array } => {
+                self.push_str("∀ ");
+                self.push_str(name);
+                self.push_str(" ← ");
+                self.expression(array, Prec::BOTTOM);
+                self.push(' ');
+                self.loop_body(&looping.body);
+            }
+        }
+    }
+
+    fn loop_body(&mut self, body: &[Statement]) {
+        self.push_str("{\n");
+        let at = self.depth();
+        self.nested(|p| {
+            for (i, statement) in body.iter().enumerate() {
+                if i > 0 {
+                    p.push('\n');
+                }
+                let span = match statement {
+                    Statement::Bind(decl) => decl.span,
+                    Statement::Run(e) => e.span(),
+                };
+                let (start, end) = (span.start as usize, span.end as usize);
+                p.anchored(start, end, at + 1, |p| match statement {
+                    Statement::Bind(decl) => p.value_declaration(decl, 0),
+                    Statement::Run(e) => p.expression(e, Prec::BOTTOM),
+                });
+                p.trailing_comment(end);
+            }
+        });
+        self.push('\n');
+        self.closing_comments('}', at + 1);
         self.indent(at);
         self.push('}');
     }
@@ -195,28 +276,45 @@ impl Printer {
             loop {
                 match current {
                     Expression::LocalValue { decl, body, .. } => {
-                        p.indent(at + 1);
-                        p.value_declaration(decl, 0);
+                        let (start, end) = (decl.span.start as usize, decl.span.end as usize);
+                        p.anchored(start, end, at + 1, |p| p.value_declaration(decl, 0));
+                        p.trailing_comment(end);
                         p.push('\n');
                         current = body;
                     }
                     Expression::LocalFunctions { decls, body, .. } => {
                         for function in decls {
-                            p.indent(at + 1);
-                            p.function_declaration(function, 0);
+                            let start = function.span.start as usize;
+                            let end = function.span.end as usize;
+                            p.anchored(start, end, at + 1, |p| p.function_declaration(function, 0));
+                            p.trailing_comment(end);
                             p.push('\n');
                         }
                         current = body;
                     }
+                    Expression::Loop {
+                        looping,
+                        rest: Some(rest),
+                        ..
+                    } => {
+                        let (start, end) = (looping.span.start as usize, looping.span.end as usize);
+                        p.anchored(start, end, at + 1, |p| p.loop_statement(looping));
+                        p.trailing_comment(end);
+                        p.push('\n');
+                        current = rest;
+                    }
                     last => {
-                        p.indent(at + 1);
-                        p.expression(last, Prec::BOTTOM);
+                        let span = last.span();
+                        let (start, end) = (span.start as usize, span.end as usize);
+                        p.anchored(start, end, at + 1, |p| p.expression(last, Prec::BOTTOM));
+                        p.trailing_comment(end);
                         break;
                     }
                 }
             }
         });
         self.push('\n');
+        self.closing_comments(')', at + 1);
         self.indent(at);
         self.push(')');
     }
@@ -236,6 +334,18 @@ impl Printer {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn loops_print_one_statement_per_line_and_keep_comments() {
+        let source = "v ≔ (\n  i ≔ ˚0\n  ↻ i < 3 {\n    i ⚙︎ i ✚ 1\n    // end of pass\n  }\n  ↻ {\n    i ⚙︎ 0\n  } ◎\n  ∀ x ← ⍳(i) {\n    i ⚙︎ x\n  }\n  i\n)\n❧\n";
+        let id = obfusku_diagnostics::SourceId(0);
+        let (tokens, comments) = obfusku_syntax::lexer::tokenize_with_comments(source, id).unwrap();
+        let module = obfusku_syntax::parser::parse(&tokens, id).unwrap();
+        assert_eq!(
+            crate::format_with_comments(&module, &comments, source),
+            source
+        );
+    }
+
     use crate::testing::format_source;
 
     /// Formats `v ≔ <expression>` and returns just the expression text.

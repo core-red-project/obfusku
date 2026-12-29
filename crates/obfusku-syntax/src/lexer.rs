@@ -59,7 +59,13 @@ pub fn tokenize_with_comments(
         ));
     }
     let mut lexer = Lexer::new(source, source_id);
-    let tokens = lexer.run()?;
+    let mut tokens = lexer.run()?;
+    let mut end = 0;
+    for token in &mut tokens {
+        let gap = source.get(end..token.span.start as usize);
+        token.starts_line = gap.is_some_and(|gap| gap.contains('\n'));
+        end = token.span.end as usize;
+    }
     let comments = lexer
         .comments
         .iter()

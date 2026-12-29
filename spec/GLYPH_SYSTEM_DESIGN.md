@@ -408,6 +408,12 @@ ASCII alias.
 
 ---
 
+## 8.2 Loop family (ADR-039)
+
+`↻` repeats while a condition holds; `∀ x ← array` repeats for each element,
+`←` reading as "taken from". Neither pairs with a closing glyph: the body is
+an ordinary `{ }` enclosure (§3). Both are sugar, so the Core has no loop.
+
 ## 9. Exception family
 
 **Kept largely as history had it — this is the strongest pre-existing
@@ -841,6 +847,9 @@ Set       ⍭ empty       Set<k>
           ⊚ size        Set<k> → Int
           ⌻ elements    Set<k> → List<k>                    ascending
 
+Hash      ⧈ empty       Hash<k, v>                              ADR-037
+          ⧈⊎ ⧈⊖ ⧈⌕ ⧈⊛ ⧈⌸ ⧈⌹   the Map verbs, on insertion order; Ord k
+
 ⍕ render   t → Str                                          Show t
 ```
 
@@ -886,7 +895,8 @@ type without a function-typed part, rejected statically otherwise.
 | `λ` | FunctionStart | **Kept** | Strongest historical/cultural fit in the catalog |
 | `Λ` | FunctionEnd | **Dropped** | No block to close (§3) |
 | `⟨⟩⟫` | If/Else/EndIf | **Dropped** | `Conditional` is pure sugar over `Match` (§7.1) |
-| `⊂⊃` | Loop start/end | **Dropped** | No general loop construct exists in the Core |
+| `⊂⊃` | Loop start/end | **Dropped** | Loops are sugar with a `{ }` body, not a glyph pair (§8.2) |
+| `↻`, `∀`, `←` | — | **New** | While/do-while, for-each and its source (§8.2) |
 | `⟡⟢⟣` | Match start/arm/end | **Partially kept** | `⟡` root kept; `⟢` graduates to generic separator; `⟣` dropped (§3, §7) |
 | `☄☊` | Try/Catch | **Kept** | Genuine semantic grounding, not just aesthetic (§9) |
 | `⚠` | Throw | **Dropped** | Redundant with `☄` |

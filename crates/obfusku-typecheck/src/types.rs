@@ -194,13 +194,15 @@ impl Type {
             }
             Type::Cell(inner) => format!("Cell<{}>", inner.describe()),
             Type::Adt(name, args) if args.is_empty() => name.clone(),
-            Type::Adt(name, args) => format!(
-                "{name}<{}>",
-                args.iter()
-                    .map(Type::describe)
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
+            Type::Adt(name, args) => {
+                let args: Vec<_> = args.iter().map(Type::describe).collect();
+                let args = args.join(", ");
+                if name.starts_with('(') {
+                    format!("({args})")
+                } else {
+                    format!("{name}<{args}>")
+                }
+            }
             Type::Var(_) => "?".to_string(),
         }
     }

@@ -49,6 +49,7 @@ Part of the Core Red Project realm within the Sxnnyside Project ecosystem.
 - **Static Pattern Exhaustiveness**: High-assurance pattern matching compiler that statically verifies matrix coverage over constructors, literals, booleans (`◉`/`◎`), and wildcards (`_`), rejecting non-exhaustive branches before runtime.
 - **Constant-Stack Tail-Call Optimization (TCO)**: Trampoline-based evaluation runtime eliminating call stack growth on self and mutual tail calls, enabling unbounded recursive computations.
 - **Scoped Mutability & Explicit Reference Capture**: Immutable-by-default architecture with explicit mutable cells (`≔˚`), in-place rebind operations (`⚙︎`), and strict lexical closure capture sigils (`˚`).
+- **Loops and Tuples**: `↻ cond { … }`, `↻ { … } cond` and `∀ x ← xs { … }`, running as jumps without stack growth; unnamed `(a, b)` products as values, types and patterns.
 - **Dynamic-Extent Exception Architecture**: Structured, unwinding error model built around an open `Exception` ADT that programs extend with typed variants (`☈`), featuring clean `☄` (raise) and `☊` (catch) expression semantics.
 - **Records and Generated Operations**: Record field access (`p.x`) and persistent update (`p.{x: v}`); equality, ordering (`<`, `⍋`) and rendering (`⍕`) are generated for every type without function parts and checked through generic functions.
 - **Collections**: `List`, a persistent `Array` (32-way trie: O(log n) get/set/push), and ordered persistent `Map`/`Set`, with construction, slicing, sorting and conversion natives.

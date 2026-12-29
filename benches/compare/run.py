@@ -15,7 +15,7 @@ ROOT = HERE.parent.parent
 RUNS = 5
 
 LANGUAGES = {
-    "Obfusku": ([str(ROOT / "target/release/obfusku"), "run"], "obfusku", "obk"),
+    "Obfusku": ([os.environ.get("OBFUSKU", str(ROOT / "target/release/obfusku")), "run"], "obfusku", "obk"),
     "Lua": (["lua"], "lua", "lua"),
     "Python": (["python3"], "python", "py"),
     "Ruby": (["ruby"], "ruby", "rb"),

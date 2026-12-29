@@ -15,6 +15,7 @@ impl Lexer<'_> {
                     return Ok(Token {
                         kind: TokenKind::Str(value),
                         span: self.span(start, i + 1),
+                        starts_line: false,
                     });
                 }
                 // CONCRETE_SYMBOLIC_GRAMMAR.md §5's EscapeSequence

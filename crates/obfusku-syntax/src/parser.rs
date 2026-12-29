@@ -27,6 +27,7 @@
 
 mod declaration;
 mod expression;
+mod loops;
 mod operator;
 mod pattern;
 mod pipe;
@@ -34,6 +35,7 @@ mod type_ref;
 
 use crate::ast::Module;
 use crate::lexer::{Token, TokenKind};
+use obfusku_core::tuple::{MAX_TUPLE, tuple_tag};
 use obfusku_diagnostics::{Diagnostic, SourceId, Span};
 
 /// Parses a token stream ending in `Eof` into a [`Module`].
@@ -92,6 +94,19 @@ impl Parser<'_> {
     fn peek_at(&self, offset: usize) -> &TokenKind {
         let i = (self.pos + offset).min(self.tokens.len() - 1);
         &self.tokens[i].kind
+    }
+
+    /// Whether the current token opens a line.
+    fn starts_line(&self) -> bool {
+        self.tokens[self.pos].starts_line
+    }
+
+    /// The tag of a tuple of `arity` elements (`ADR-038`).
+    fn tuple(&self, arity: usize) -> PResult<String> {
+        if arity > MAX_TUPLE {
+            return Err(self.error(format!("a tuple has at most {MAX_TUPLE} elements")));
+        }
+        Ok(tuple_tag(arity))
     }
 
     fn peek_span(&self) -> Span {

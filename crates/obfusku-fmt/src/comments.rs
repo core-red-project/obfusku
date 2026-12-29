@@ -1,14 +1,15 @@
-//! Placing comments back around the declarations they belonged to.
+//! Placing comments back where they belonged.
 //!
 //! The lexer sets comments aside as trivia and the surface AST has no slot for
 //! them, so the formatter re-attaches each one by *position* in the original
-//! source. The rules are few and local, to keep the result predictable:
+//! source. The anchors are what the canonical layout puts on lines of its own:
+//! declarations, local bindings and match arms.
 //!
-//! - a comment between declarations stays between them;
-//! - a comment on the same line after a declaration stays on that line;
-//! - a comment *inside* a declaration moves to just above it (the canonical
-//!   layout may put the surrounding text on different lines, so "where inside"
-//!   has no stable meaning);
+//! - a comment before an anchor stays before it, at its indentation;
+//! - a comment on the same line after an anchor stays on that line;
+//! - a comment anywhere else inside an anchor moves to just above it (the
+//!   canonical layout may put the surrounding text on different lines, so
+//!   "where inside" has no stable meaning);
 //! - a blank line before a declaration, or before its leading comments, is
 //!   kept as exactly one blank line.
 
@@ -20,97 +21,135 @@ use obfusku_syntax::lexer::Comment;
 /// Prints `module` with `comments` re-attached; `source` is the text both
 /// were produced from, used to read the gaps between them.
 pub(crate) fn print_module(module: &Module, comments: &[Comment], source: &str) -> String {
-    let mut layout = Layout {
-        printer: Printer::default(),
-        comments,
-        source,
-        next: 0,
-        previous_end: 0,
-    };
+    let mut printer = Printer::default();
+    printer.comments = comments.to_vec();
+    source.clone_into(&mut printer.source);
+    let mut previous_end = 0;
     for declaration in &module.declarations {
         let span = declaration.span();
         let (start, end) = (span.start as usize, span.end as usize);
 
-        layout.leading_comments(end);
-        layout.blank_line_before(start.max(layout.previous_end));
-        layout.printer.declaration(declaration, 0);
-        layout.trailing_comment(end);
-        layout.printer.push('\n');
-        layout.previous_end = end;
-    }
-    layout.remaining_comments();
-    layout.printer.push(END_OF_MODULE);
-    layout.printer.push('\n');
-    layout.printer.finish()
-}
-
-/// The cursor over the comment list, plus the output built so far.
-struct Layout<'a> {
-    printer: Printer,
-    comments: &'a [Comment],
-    source: &'a str,
-    /// Index of the first comment not yet emitted; comments are in source
-    /// order, so everything before it is done.
-    next: usize,
-    /// Byte offset where the last emitted declaration or comment ended.
-    previous_end: usize,
-}
-
-impl Layout<'_> {
-    /// Emits one blank line when the source had at least one between
-    /// `previous_end` and `to`, except at the very start of the output.
-    fn blank_line_before(&mut self, to: usize) {
-        if !self.printer.is_empty() && has_blank_line(self.source, self.previous_end, to) {
-            self.printer.push('\n');
+        for comment in printer.take_comments(start) {
+            printer.blank_line_before(previous_end, comment.span.start as usize);
+            printer.push_str(&comment.text);
+            printer.push('\n');
+            previous_end = comment.span.end as usize;
         }
+        printer.blank_line_before(previous_end, start.max(previous_end));
+        let mark = printer.len();
+        printer.declaration(declaration, 0);
+        printer.hoist_comments(mark, end, 0);
+        printer.trailing_comment(end);
+        printer.push('\n');
+        previous_end = end;
     }
+    for comment in printer.take_comments(usize::MAX) {
+        printer.push_str(&comment.text);
+        printer.push('\n');
+    }
+    printer.push(END_OF_MODULE);
+    printer.push('\n');
+    printer.finish()
+}
 
-    /// Emits every comment that starts before `declaration_end`, each on its
-    /// own line: those before the declaration, and those inside it.
-    fn leading_comments(&mut self, declaration_end: usize) {
-        let first = self.next;
+impl Printer {
+    /// The comments not yet emitted that start before `limit`. Comments are
+    /// in source order, so everything before the cursor is done.
+    fn take_comments(&mut self, limit: usize) -> Vec<Comment> {
+        let first = self.next_comment;
         while self
             .comments
-            .get(self.next)
-            .is_some_and(|c| (c.span.start as usize) < declaration_end)
+            .get(self.next_comment)
+            .is_some_and(|c| (c.span.start as usize) < limit)
         {
-            self.next += 1;
+            self.next_comment += 1;
         }
-        for comment in &self.comments[first..self.next] {
-            if !self.printer.is_empty()
-                && has_blank_line(self.source, self.previous_end, comment.span.start as usize)
-            {
-                self.printer.push('\n');
-            }
-            self.printer.push_str(&comment.text);
-            self.printer.push('\n');
-            self.previous_end = comment.span.end as usize;
+        self.comments[first..self.next_comment].to_vec()
+    }
+
+    /// Emits one blank line when the source had at least one between `from`
+    /// and `to`, except at the very start of the output.
+    fn blank_line_before(&mut self, from: usize, to: usize) {
+        if !self.is_empty() && has_blank_line(&self.source, from, to) {
+            self.push('\n');
         }
     }
 
-    /// Keeps comments that sit on the declaration's last line on that line.
-    fn trailing_comment(&mut self, declaration_end: usize) {
-        while let Some(comment) = self.comments.get(self.next) {
-            let from = comment.span.start as usize;
-            let on_same_line = from >= declaration_end
-                && self
-                    .source
-                    .get(declaration_end..from)
-                    .is_some_and(|gap| !gap.contains('\n') && !comment.text.contains('\n'));
-            if !on_same_line {
+    /// Prints an anchor on its own line at `level`: the comments before
+    /// `start`, then `print`, keeping what else lies before `end` above it.
+    pub(crate) fn anchored(
+        &mut self,
+        start: usize,
+        end: usize,
+        level: usize,
+        print: impl FnOnce(&mut Self),
+    ) {
+        self.comment_lines(start, level);
+        let mark = self.len();
+        self.indent(level);
+        print(self);
+        self.hoist_comments(mark, end, level);
+    }
+
+    /// Emits the comments before `limit`, one per line at `level`.
+    pub(crate) fn comment_lines(&mut self, limit: usize, level: usize) {
+        for comment in self.take_comments(limit) {
+            self.indent(level);
+            self.push_str(&comment.text);
+            self.push('\n');
+        }
+    }
+
+    /// Emits the comments that precede the `close` ending the current block:
+    /// the parser's spans stop short of it.
+    pub(crate) fn closing_comments(&mut self, close: char, level: usize) {
+        while let Some(comment) = self.comments.get(self.next_comment) {
+            let (start, end) = (comment.span.start as usize, comment.span.end as usize);
+            let mut rest = self.source.get(end..).unwrap_or_default().trim_start();
+            while rest.starts_with("//") {
+                rest = rest
+                    .split_once('\n')
+                    .map_or("", |(_, after)| after.trim_start());
+            }
+            if !rest.starts_with(close) {
                 break;
             }
-            self.printer.push(' ');
-            self.printer.push_str(&comment.text);
-            self.next += 1;
+            self.comment_lines(start + 1, level);
         }
     }
 
-    /// Comments after the last declaration, one per line.
-    fn remaining_comments(&mut self) {
-        for comment in &self.comments[self.next..] {
-            self.printer.push_str(&comment.text);
-            self.printer.push('\n');
+    /// Puts the comments before `end` that nothing inside claimed at `mark`,
+    /// the start of the line being closed.
+    fn hoist_comments(&mut self, mark: usize, end: usize, level: usize) {
+        let comments = self.take_comments(end);
+        if comments.is_empty() {
+            return;
+        }
+        let tail = self.split_off(mark);
+        for comment in comments {
+            self.indent(level);
+            self.push_str(&comment.text);
+            self.push('\n');
+        }
+        self.push_str(&tail);
+    }
+
+    /// Keeps a comment that sits on the line ending at `end` on that line.
+    pub(crate) fn trailing_comment(&mut self, end: usize) {
+        let Some(comment) = self.comments.get(self.next_comment) else {
+            return;
+        };
+        let from = comment.span.start as usize;
+        let on_same_line = from >= end
+            && self
+                .source
+                .get(end..from)
+                .is_some_and(|gap| !gap.contains('\n'));
+        if on_same_line {
+            let text = comment.text.clone();
+            self.push(' ');
+            self.push_str(&text);
+            self.next_comment += 1;
         }
     }
 }
@@ -190,9 +229,22 @@ mod tests {
     }
 
     #[test]
-    fn a_comment_inside_a_declaration_moves_above_it() {
-        let out = format("a ≔ ⟡ 1 {\n  // arm\n  _ → 0\n}\n❧");
-        assert!(out.starts_with("// arm\na ≔ ⟡ 1 {"), "{out}");
+    fn comments_stay_with_local_bindings_and_arms() {
+        let source = "λf(a: ⟁): ⟁ → (\n  // first\n  x ≔ a // one\n  // result\n  ⟡ x {\n    \
+                      // zero\n    0 → 1 ⟢ // why\n    _ → x\n    // done\n  }\n)\n❧\n";
+        assert_eq!(format(source), source);
+    }
+
+    #[test]
+    fn a_comment_before_the_closing_parenthesis_stays_inside() {
+        let source = "λf(a: ⟁): ⟁ → (\n  x ≔ a\n  x\n  // one\n  // two\n)\n❧\n";
+        assert_eq!(format(source), source);
+    }
+
+    #[test]
+    fn a_comment_with_no_line_of_its_own_moves_above_the_anchor() {
+        let out = format("a ≔ [1, // one\n  2]\n❧");
+        assert_eq!(out, "// one\na ≔ [1, 2]\n❧\n");
     }
 
     #[test]

@@ -174,3 +174,177 @@ fn a_partially_applied_native_is_reusable() {
     let v = run_full_ok("put ≔ ⊙([1, 2])(0)\nresult ≔ put(30)[0] ✚ put(5)[0] ✚ put(7)[1]\n❧");
     assert_eq!(as_int(v), 37);
 }
+
+#[test]
+fn a_hash_map_lists_in_insertion_order_and_older_versions_stay() {
+    let out = run_str(
+        "a ≔ ⧈⊎(⧈⊎(⧈)(7)(\"b\"))(3)(\"a\")\n\
+         b ≔ ⧈⊖(⧈⊎(a)(9)(\"c\"))(7)\n\
+         result ≔ ⍕(a) ✚ \" \" ✚ ⍕(b) ✚ \" \" ✚ ⍕(⧈⊛(a)) ✚ ⍕(⧈⌸(b)) ✚ ⍕(⧈⌹(b))\n❧",
+    );
+    assert_eq!(
+        out,
+        "Hash[7 ↦ \"b\", 3 ↦ \"a\"] Hash[3 ↦ \"a\", 9 ↦ \"c\"] \
+         2⁝(3, ⁝(9, ⊘))⁝(\"a\", ⁝(\"c\", ⊘))"
+    );
+}
+
+#[test]
+fn hash_maps_are_typed_compared_and_built_in_a_loop() {
+    let v = run_full_ok(
+        "λfill(m: Hash ▷ ⟁ ▷ ⟁, i: ⟁): Hash ▷ ⟁ ▷ ⟁ → ⟡ (i ≡ 100) {\n\
+           ◉ → m\n\
+           ⟢ ◎ → fill(⧈⊎(m)(i)(i ✱ 2), i ✚ 1)\n\
+         }\n\
+         a ≔ fill(⧈, 0)\n\
+         same ≔ ⧈⊎(⧈⊖(a)(5))(5)(10) ≡ a\n\
+         result ≔ ⟡ ⧈⌕(a)(40) { ⧫(n) → ⟡ same { ◉ → n ⟢ ◎ → 0 } ⟢ ⦰ → 0 }\n❧",
+    );
+    assert_eq!(as_int(v), 80);
+}
+
+#[test]
+fn a_hash_map_crosses_threads() {
+    let v = run_full_ok(
+        "m ≔ ⧈⊎(⧈)(1)(41)\n\
+         result ≔ ⇶(λ(k) → ⟡ ⧈⌕(m)(k) { ⧫(n) → n ✚ 1 ⟢ ⦰ → 0 })([1, 1])[1]\n❧",
+    );
+    assert_eq!(as_int(v), 42);
+}
+
+#[test]
+fn parameters_passed_on_unchanged_reach_self_and_other_tail_calls() {
+    let v = run_full_ok(
+        "λlast(a: ⟁, b: Array ▷ ⟁, n: ⟁): ⟁ → a ✱ 100 ✚ b[0] ✚ n\n\
+         λloop(a: ⟁, b: Array ▷ ⟁, n: ⟁): ⟁ → ⟡ (n ≡ 3) {\n\
+           ◉ → last(a, b, n)\n\
+           ⟢ ◎ → loop(a, b, n ✚ 1)\n\
+         }\n\
+         result ≔ loop(7, [20], 0)\n❧",
+    );
+    assert_eq!(as_int(v), 723);
+}
+
+#[test]
+fn tuples_are_built_matched_nested_and_compared() {
+    let v = run_full_ok(
+        "λswap(p: (⟁, ⟁)): (⟁, ⟁) → ⟡ p { (a, b) → (b, a) }\n\
+         n ≔ ⟡ (swap((1, 2)), 3) { ((x, y), z) → x ✱ 100 ✚ y ✱ 10 ✚ z }\n\
+         result ≔ ⟡ (2, 1) < (2, 3) { ◉ → n ⟢ ◎ → 0 }\n❧",
+    );
+    assert_eq!(as_int(v), 213);
+}
+
+#[test]
+fn a_bracket_that_opens_a_line_does_not_continue_the_line_above() {
+    let v = run_full_ok(
+        "λpick(a: ⟁): Array ▷ ⟁ → (\n\
+           b ≔ a\n\
+           [b, b]\n\
+         )\n\
+         result ≔ pick(\n  4)[1]\n❧",
+    );
+    assert_eq!(as_int(v), 4);
+}
+
+#[test]
+fn while_do_while_and_for_loops_nest_and_change_outer_cells() {
+    let v = run_full_ok(
+        "λrun(n: ⟁): ⟁ → (\n\
+           total ≔˚ 0\n\
+           i ≔˚ 0\n\
+           ↻ i < n {\n\
+             ∀ x ← ⍳(n) {\n\
+               y ≔ x ✚ i\n\
+               total ⚙︎ total ✚ y\n\
+             }\n\
+             i ⚙︎ i ✚ 1\n\
+           }\n\
+           ↻ { total ⚙︎ total ✚ 1000 } total < 0\n\
+           total\n\
+         )\n\
+         result ≔ run(3)\n❧",
+    );
+    assert_eq!(as_int(v), 1018);
+}
+
+#[test]
+fn a_long_loop_uses_no_stack() {
+    let v = run_full_ok(
+        "λcount(n: ⟁): ⟁ → (i ≔˚ 0 ↻ i < n { i ⚙︎ i ✚ 1 } i)\n\
+         result ≔ count(1000000)\n❧",
+    );
+    assert_eq!(as_int(v), 1_000_000);
+}
+
+#[test]
+fn a_variable_a_closure_or_call_can_see_stays_shared() {
+    let v = run_full_ok(
+        "λbump(c: Cell ▷ ⟁): ∅ → c ⚙︎ c ✚ 100\n\
+         λrun(n: ⟁): ⟁ → (\n\
+           seen ≔˚ 0\n\
+           passed ≔˚ 0\n\
+           get ≔ λ(k: ⟁) → seen ✚ k\n\
+           ∀ x ← ⍳(n) {\n\
+             seen ⚙︎ seen ✚ x\n\
+             bump(˚passed)\n\
+           }\n\
+           get(0) ✱ 1000 ✚ passed\n\
+         )\n\
+         result ≔ run(3)\n❧",
+    );
+    assert_eq!(as_int(v), 3300);
+}
+
+#[test]
+fn a_variable_is_read_before_a_later_operand_rebinds_it() {
+    let v = run_full_ok(
+        "λrun(n: ⟁): ⟁ → (\n\
+           a ≔˚ n\n\
+           b ≔ a ✚ (u ≔ a ⚙︎ 10 a)\n\
+           xs ≔˚ [0, 0, 0]\n\
+           before ≔ xs\n\
+           ∀ i ← ⍳(3) {\n\
+             xs ⚙︎ ⊙(xs, i, i ✚ 1)\n\
+           }\n\
+           b ✱ 100 ✚ xs[2] ✱ 10 ✚ before[2]\n\
+         )\n\
+         result ≔ run(1)\n❧",
+    );
+    assert_eq!(as_int(v), 1130);
+}
+
+#[test]
+fn a_loop_at_top_level_and_one_that_catches_inside() {
+    let v = run_full_ok(
+        "result ≔ (\n\
+           total ≔˚ 0\n\
+           ∀ d ← [1, 0, 2] {\n\
+             total ⚙︎ total ✚ ☊ (10 ÷ d) λ(e) → 100\n\
+           }\n\
+           total\n\
+         )\n❧",
+    );
+    assert_eq!(as_int(v), 115);
+}
+
+#[test]
+fn a_program_may_name_something_hash_and_still_loop() {
+    let v = run_full_ok("# ≔ 7\nresult ≔ (t ≔˚ 0 ∀ x ← [1, 2] { t ⚙︎ t ✚ x } t ✚ #)\n❧");
+    assert_eq!(as_int(v), 10);
+}
+
+#[test]
+fn an_array_that_fails_to_update_is_intact_for_the_handler_and_after_it() {
+    let v = run_full_ok(
+        "λrun(i: ⟁): ⟁ → (\n\
+           xs ≔˚ [1, 2]\n\
+           ys ≔ [3]\n\
+           a ≔ ☊ (u ≔ xs ⚙︎ ⊙(xs, i, 9) 0) λ(e) → xs[0] ✚ ys[0]\n\
+           b ≔ ☊ (zs ≔ ⊕(ys, 4) zs[i]) λ(e) → ys[0]\n\
+           a ✱ 100 ✚ b ✱ 10 ✚ xs[1] ✚ #(ys)\n\
+         )\n\
+         result ≔ run(5)\n❧",
+    );
+    assert_eq!(as_int(v), 433);
+}

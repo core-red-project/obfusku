@@ -8,6 +8,12 @@ use obfusku_diagnostics::Span;
 /// their codepoint, so the parser reads as grammar.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TokenKind {
+    /// `↻`, a `while` or `do … while` loop (`ADR-039`).
+    Loop,
+    /// `∀`, a `for` loop.
+    ForEach,
+    /// `←`, between a `for` loop's name and its array.
+    From,
     /// An integer literal. `i64::MIN` also stands for the magnitude `2^63`,
     /// which the parser accepts only directly behind a unary minus.
     Int(i64),
@@ -143,6 +149,8 @@ pub struct Token {
     pub kind: TokenKind,
     /// Its bytes in the source.
     pub span: Span,
+    /// Whether a line break separates it from the token before.
+    pub starts_line: bool,
 }
 
 /// A `//` line comment or a `⌈ … ⌉` block comment, with its delimiters.

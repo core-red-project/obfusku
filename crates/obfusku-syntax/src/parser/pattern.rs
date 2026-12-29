@@ -42,6 +42,21 @@ impl Parser<'_> {
                 self.advance();
                 Ok(Pattern::Bool(v, span))
             }
+            TokenKind::LParen => {
+                self.advance();
+                let mut args = self.comma_list(Self::parse_pattern)?;
+                let end = self.expect(&TokenKind::RParen, "')'")?;
+                if args.len() == 1
+                    && let Some(inner) = args.pop()
+                {
+                    return Ok(inner);
+                }
+                Ok(Pattern::Constructor {
+                    tag: self.tuple(args.len())?,
+                    args,
+                    span: span.merge(end),
+                })
+            }
             TokenKind::Ident(name) if starts_uppercase(&name) => {
                 self.advance();
                 if matches!(self.peek(), TokenKind::LBrace) {

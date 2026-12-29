@@ -3,6 +3,7 @@
 use super::arity::check_type_arity;
 use obfusku_core::ast::TypeDecl;
 use obfusku_core::exception::BUILTIN_EXCEPTIONS;
+use obfusku_core::tuple::{MAX_TUPLE, tuple_tag};
 use obfusku_core::types::Type as CoreType;
 use obfusku_diagnostics::Diagnostic;
 use std::collections::HashMap;
@@ -13,10 +14,11 @@ pub(crate) const EXCEPTION: &str = "Exception";
 pub(crate) const ARRAY: &str = "Array";
 /// Built-in containers, which have type parameters but no constructors
 /// (`ADR-025`); `⌭` (bytes, `ADR-027`) is the one non-generic container.
-const CONTAINERS: [(&str, &[&str]); 5] = [
+const CONTAINERS: [(&str, &[&str]); 6] = [
     (ARRAY, &["t"]),
     ("Map", &["k", "v"]),
     ("Set", &["k"]),
+    ("Hash", &["k", "v"]),
     // `Cell ▷ t` lowers to `CoreType::Cell`; this entry rejects a bare `Cell`.
     ("Cell", &["t"]),
     ("⌭", &[]),
@@ -111,6 +113,27 @@ impl AdtRegistry {
                 AdtInfo {
                     variants: Vec::new(),
                     type_params: params.iter().map(|p| (*p).to_string()).collect(),
+                    is_open: false,
+                },
+            );
+        }
+        for arity in 2..=MAX_TUPLE {
+            let tag = tuple_tag(arity);
+            let type_params: Vec<String> = (0..arity).map(|i| format!("t{i}")).collect();
+            self.variants.insert(
+                tag.clone(),
+                VariantInfo {
+                    adt_name: tag.clone(),
+                    type_params: type_params.clone(),
+                    field_types: type_params.iter().cloned().map(CoreType::Param).collect(),
+                    field_names: None,
+                },
+            );
+            self.adts.insert(
+                tag.clone(),
+                AdtInfo {
+                    variants: vec![tag],
+                    type_params,
                     is_open: false,
                 },
             );

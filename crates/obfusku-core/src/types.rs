@@ -160,14 +160,21 @@ impl fmt::Display for Type {
             Type::Cell(inner) => write!(f, "Cell<{inner}>"),
             Type::Adt(name, args) if args.is_empty() => f.write_str(name),
             Type::Adt(name, args) => {
-                write!(f, "{name}<")?;
+                // A tuple reads as written (`ADR-038`).
+                let close = if name.starts_with('(') {
+                    f.write_str("(")?;
+                    ")"
+                } else {
+                    write!(f, "{name}<")?;
+                    ">"
+                };
                 for (i, a) in args.iter().enumerate() {
                     if i > 0 {
                         f.write_str(", ")?;
                     }
                     write!(f, "{a}")?;
                 }
-                f.write_str(">")
+                f.write_str(close)
             }
             Type::Param(name) => f.write_str(name),
         }

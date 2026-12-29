@@ -7,7 +7,7 @@ default:
 
 # Bootstrap toolchain components and install the git hooks
 install:
-    rustup component add rustfmt clippy
+    rustup component add rustfmt clippy llvm-tools
     git config core.hooksPath .githooks
 
 # Start interactive REPL for local development
@@ -68,6 +68,10 @@ bench:
     @command -v hyperfine >/dev/null || { echo "hyperfine is missing: cargo install hyperfine --locked" >&2; exit 1; }
     cargo build --release --locked -p obfusku-cli
     hyperfine --warmup 3 'target/release/obfusku --version' 'target/release/obfusku run benches/fixture.obk'
+
+# Release build of `obfusku` optimized from a run of the benchmark programs
+pgo:
+    bash scripts/pgo.sh
 
 # Archive release binaries for TARGET into dist/ (asset names: install.sh, install.ps1)
 package:

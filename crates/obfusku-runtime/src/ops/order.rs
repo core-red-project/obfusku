@@ -85,6 +85,14 @@ fn cmp_heads(a: &Value, b: &Value, rest: &mut Vec<Task>) -> Ordering {
             let (ex, ey) = (x.entries(), y.entries());
             cmp_seq(ex.iter().map(|(k, _)| k), ey.iter().map(|(k, _)| k), rest)
         }
+        (Value::Hash(x), Value::Hash(y)) => {
+            let (ex, ey) = (x.sorted(), y.sorted());
+            cmp_seq(
+                ex.iter().flat_map(|(k, v)| [k, v]),
+                ey.iter().flat_map(|(k, v)| [k, v]),
+                rest,
+            )
+        }
         (Value::Bytes(x), Value::Bytes(y)) => x.cmp(y),
         // Unreachable through well-typed source (no order for functions or
         // cells, or across kinds); defined only so the function is total.

@@ -17,7 +17,9 @@ impl Printer {
             Pattern::Str(value, _) => self.string_literal(value),
             Pattern::Bool(value, _) => self.push(if *value { TRUE } else { FALSE }),
             Pattern::Constructor { tag, args, .. } => {
-                self.push_str(tag);
+                if !tag.starts_with('(') {
+                    self.push_str(tag);
+                }
                 if !args.is_empty() {
                     self.parenthesized(|p| p.separated(args, ", ", Printer::pattern));
                 }

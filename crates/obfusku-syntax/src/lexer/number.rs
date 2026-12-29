@@ -62,6 +62,7 @@ impl Lexer<'_> {
                     return Ok(Token {
                         kind,
                         span: self.span(start, end),
+                        starts_line: false,
                     });
                 }
             }
@@ -108,6 +109,7 @@ impl Lexer<'_> {
             return Ok(Token {
                 kind,
                 span: self.span(start, end),
+                starts_line: false,
             });
         }
         if is_real {
@@ -117,6 +119,7 @@ impl Lexer<'_> {
             Ok(Token {
                 kind: TokenKind::Real(value),
                 span: self.span(start, end),
+                starts_line: false,
             })
         } else {
             // 2^63 is only meaningful as the magnitude of `−2^63`; it
@@ -131,6 +134,7 @@ impl Lexer<'_> {
             Ok(Token {
                 kind: TokenKind::Int(value),
                 span: self.span(start, end),
+                starts_line: false,
             })
         }
     }

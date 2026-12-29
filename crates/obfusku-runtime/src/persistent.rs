@@ -11,14 +11,18 @@
 //! |---|---|---|
 //! | [`PVec`] | 32-way trie with a tail buffer | `get`, `set`, `push` O(log₃₂ n) |
 //! | [`PMap`] | AVL tree with path copying | `get`, `insert`, `remove` O(log n) |
+//! | [`HMap`] | hash table, copied when shared (`ADR-037`) | `get`, `insert`, `remove` O(1) |
 //! | [`Text`] | rope, flattened lazily | `✚` O(1); one O(total) flatten on first read |
 //!
 //! They are `Rc`-based and so single-threaded, like the evaluator.
 
+mod hash;
 mod map;
 mod text;
 mod vector;
 
+pub use hash::HMap;
+pub(crate) use hash::Table as HashTable;
 pub(crate) use map::Node as MapNode;
 pub use map::PMap;
 pub use text::Text;

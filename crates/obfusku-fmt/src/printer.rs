@@ -1,6 +1,7 @@
 //! The output buffer and the one piece of state printing needs.
 
 use crate::glyph::FIELD_SEPARATOR;
+use obfusku_syntax::lexer::Comment;
 
 /// Two spaces per level: the canonical indentation.
 const INDENT: &str = "  ";
@@ -20,12 +21,26 @@ const INDENT: &str = "  ";
 pub(crate) struct Printer {
     out: String,
     depth: usize,
+    /// The comments to place, the next one, and the text they came from.
+    pub(crate) comments: Vec<Comment>,
+    pub(crate) next_comment: usize,
+    pub(crate) source: String,
 }
 
 impl Printer {
     /// Whether nothing has been written yet.
     pub(crate) fn is_empty(&self) -> bool {
         self.out.is_empty()
+    }
+
+    /// Bytes written so far.
+    pub(crate) fn len(&self) -> usize {
+        self.out.len()
+    }
+
+    /// Cuts the output at `at`, returning what followed.
+    pub(crate) fn split_off(&mut self, at: usize) -> String {
+        self.out.split_off(at)
     }
 
     /// The finished text.

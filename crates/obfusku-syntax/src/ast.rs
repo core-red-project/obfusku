@@ -27,7 +27,7 @@ pub use declaration::{
     Declaration, FnParameter, FunctionDeclaration, ImplementDeclaration, ImportDeclaration,
     InterfaceDeclaration, Module, TypeDeclaration, ValueDeclaration, VariantDecl,
 };
-pub use expression::{Argument, Expression, Parameter, Stage};
+pub use expression::{Argument, Expression, Loop, LoopKind, Parameter, Stage, Statement};
 pub use obfusku_core::ast::Literal;
 pub use operator::{BinOp, UnOp};
 pub use pattern::{MatchArm, Pattern};

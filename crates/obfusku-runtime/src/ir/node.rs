@@ -137,6 +137,18 @@ pub enum Node {
         /// The expression the members are visible in.
         body: Rc<Node>,
     },
+    /// A loop (`ADR-039`), in the running frame: `first` goes into `slot`,
+    /// then `step` runs until it ends without reaching [`Node::Again`].
+    Loop {
+        /// The loop's own slot: a `∀`'s index.
+        slot: u32,
+        /// Its value on entry.
+        first: Box<Node>,
+        /// One pass.
+        step: Box<Node>,
+    },
+    /// Back to the top of the enclosing loop with a new value for its slot.
+    Again(Box<Node>),
     /// An array literal.
     Array(Vec<Node>),
     /// `array[index]`.
@@ -168,6 +180,52 @@ pub enum Node {
         /// Where a missing field is reported.
         span: Span,
     },
+}
+
+impl Node {
+    /// The nodes evaluated in the same frame as this one.
+    pub fn children(&self) -> Vec<&Node> {
+        match self {
+            Node::Local(_)
+            | Node::Captured(_)
+            | Node::Sibling(_)
+            | Node::Global(..)
+            | Node::Unbound(..)
+            | Node::Lit(_)
+            | Node::Lambda { .. } => Vec::new(),
+            Node::MutCell(a)
+            | Node::MutRead(a, _)
+            | Node::Raise(a, _)
+            | Node::Again(a)
+            | Node::Unary { operand: a, .. }
+            | Node::Field { base: a, .. } => vec![a],
+            Node::MutRebind {
+                cell: a, value: b, ..
+            }
+            | Node::Binary { lhs: a, rhs: b, .. }
+            | Node::Index {
+                array: a, index: b, ..
+            }
+            | Node::Loop {
+                first: a, step: b, ..
+            } => vec![a, b],
+            Node::Let { value, body, .. } => vec![value, body],
+            Node::LetRec { body, .. } => vec![body],
+            Node::Catch { body, handler, .. } => vec![body, handler],
+            Node::Match { scrutinee, arms } => std::iter::once(&**scrutinee)
+                .chain(arms.iter().map(|arm| &*arm.result))
+                .collect(),
+            Node::Apply { func, args } => std::iter::once(&**func)
+                .chain(args.iter().map(|(a, _)| a))
+                .collect(),
+            Node::Native { args, .. } => args.iter().map(|(a, _)| a).collect(),
+            Node::Constructor { args, .. } => args.iter().collect(),
+            Node::Array(items) => items.iter().collect(),
+            Node::Update { base, fields, .. } => std::iter::once(&**base)
+                .chain(fields.iter().map(|(_, _, e)| e))
+                .collect(),
+        }
+    }
 }
 
 /// Where a captured value is read from.

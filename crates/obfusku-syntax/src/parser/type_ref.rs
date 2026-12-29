@@ -70,9 +70,18 @@ impl Parser<'_> {
             }
             TokenKind::LParen => {
                 self.advance();
-                let inner = self.parse_type_ref()?;
-                self.expect(&TokenKind::RParen, "')'")?;
-                Ok(inner)
+                let mut types = self.comma_list(Self::parse_type_ref)?;
+                let end = self.expect(&TokenKind::RParen, "')'")?;
+                if types.len() == 1
+                    && let Some(inner) = types.pop()
+                {
+                    return Ok(inner);
+                }
+                let span = span.merge(end);
+                let head = TypeRef::Named(self.tuple(types.len())?, span);
+                Ok(types.into_iter().fold(head, |applied, ty| {
+                    TypeRef::Apply(Box::new(applied), Box::new(ty), span)
+                }))
             }
             other => Err(self.error(format!("expected a type, found {other:?}"))),
         }

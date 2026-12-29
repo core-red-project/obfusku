@@ -33,6 +33,7 @@ just format-check  # Verify formatting without modifying files
 just deny          # Audit dependencies (cargo-deny: advisories, licenses, bans, sources)
 just bench         # Startup and core-operation benchmarks (benches/)
 just clean         # Clean build artifacts and caches
+just pgo           # Profile-guided release build of obfusku (trains on benches/compare/)
 ```
 
 ## Where things go

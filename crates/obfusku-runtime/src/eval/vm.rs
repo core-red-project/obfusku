@@ -6,7 +6,7 @@
 
 use super::access::{eval_field, eval_index, eval_update};
 use super::arith::{eval_binop, eval_unop};
-use super::code::{Cmp, Op, Proto, Reg, Source};
+use super::code::{ArrayOp, Cmp, Op, Proto, Reg, Source};
 use super::context::{self, TraceFrame, mark_raise};
 use super::raise::{EvalResult, Raised, err_value, limit_error, non_exhaustive_match};
 use crate::persistent::PVec;
@@ -36,8 +36,9 @@ struct Frame {
     group: Option<Rc<Group>>,
     /// Where the caller wants the result.
     dst: usize,
-    /// Arguments the result is still to be applied to, the next first.
-    then: Vec<Value>,
+    /// Arguments the result is still to be applied to, the next first. A
+    /// boxed slice keeps the frame small, which every call moves.
+    then: Box<[Value]>,
     /// The call's location, for traces; `None` for an entry frame.
     call_site: Option<Span>,
 }
@@ -82,7 +83,7 @@ fn entry(proto: Rc<Proto>, captured: Rc<[Value]>, group: Option<Rc<Group>>) -> F
         captured,
         group,
         dst: 0,
-        then: Vec::new(),
+        then: Box::default(),
         call_site: None,
     }
 }
@@ -308,7 +309,8 @@ impl Vm {
         Ok(())
     }
 
-    #[inline]
+    #[inline(always)]
+    #[allow(clippy::inline_always)]
     fn reserve(&mut self, len: usize) {
         if self.stack.len() < len {
             self.stack.resize(len, Value::Unit);
@@ -402,7 +404,7 @@ impl Vm {
                         captured,
                         group,
                         dst,
-                        then: extra,
+                        then: extra.into(),
                         call_site: Some(span),
                     };
                     self.push(f, next)?;
@@ -414,7 +416,10 @@ impl Vm {
                     f.group = group;
                     f.call_site = Some(span);
                     if !extra.is_empty() {
-                        f.then.splice(0..0, extra);
+                        f.then = extra
+                            .into_iter()
+                            .chain(std::mem::take(&mut f.then))
+                            .collect();
                     }
                 }
                 Ok(None)
@@ -452,6 +457,8 @@ impl Vm {
 
     /// Calls top-level `g` with the `argc` values after `base`, entering a
     /// plain function of that arity without copying its closure.
+    #[inline(always)]
+    #[allow(clippy::inline_always)]
     fn call_global(
         &mut self,
         f: &mut Frame,
@@ -459,6 +466,7 @@ impl Vm {
         base: Reg,
         argc: u32,
         dst: Option<usize>,
+        keep: u32,
     ) -> Result<Option<Value>, Raised> {
         let span = f.proto.spans[f.pc - 1];
         let at = f.base + base as usize;
@@ -472,6 +480,30 @@ impl Vm {
             }
             _ => None,
         };
+        let kept = |i: u32| i < u32::BITS && keep & (1 << i) != 0;
+        // Self-recursion keeps the frame's own code and captures.
+        let is_self = dst.is_none()
+            && plain.is_some_and(|c| {
+                Rc::ptr_eq(&c.proto, &f.proto) && Rc::ptr_eq(&c.captured, &f.captured)
+            });
+        if is_self {
+            drop(value);
+            for i in 0..argc {
+                if !kept(i) {
+                    self.stack.swap(at + 1 + i as usize, f.base + i as usize);
+                }
+            }
+            f.pc = 0;
+            f.group = None;
+            f.call_site = Some(span);
+            return Ok(None);
+        }
+        // Anything else needs every argument in its place. The frame is being
+        // left, so they are moved, which keeps a collection unshared.
+        for i in (0..argc).filter(|i| kept(*i)) {
+            let param = std::mem::replace(&mut self.stack[f.base + i as usize], Value::Unit);
+            self.stack[at + 1 + i as usize] = param;
+        }
         let Some(c) = plain else {
             let Some(callee) = value.clone() else {
                 let message = format!("unbound variable '{}'", cell.name);
@@ -481,16 +513,6 @@ impl Vm {
             self.stack[at] = callee;
             return self.call(f, at, argc as usize, dst, span);
         };
-        // Self-recursion keeps the frame's own code and captures.
-        let same = Rc::ptr_eq(&c.proto, &f.proto) && Rc::ptr_eq(&c.captured, &f.captured);
-        if same && dst.is_none() {
-            drop(value);
-            self.slide(at + 1, f.base, argc as usize);
-            f.pc = 0;
-            f.group = None;
-            f.call_site = Some(span);
-            return Ok(None);
-        }
         let (proto, captured) = (Rc::clone(&c.proto), Rc::clone(&c.captured));
         drop(value);
         if let Some(dst) = dst {
@@ -501,7 +523,7 @@ impl Vm {
                 captured,
                 group: None,
                 dst,
-                then: Vec::new(),
+                then: Box::default(),
                 call_site: Some(span),
             };
             self.push(f, next)?;
@@ -612,12 +634,17 @@ impl Vm {
                 }
                 Op::CallGlobal { dst, g, base, argc } => {
                     let dst = f.base + dst as usize;
-                    if let Some(v) = self.call_global(f, g, base, argc, Some(dst))? {
+                    if let Some(v) = self.call_global(f, g, base, argc, Some(dst), 0)? {
                         return Ok(v);
                     }
                 }
-                Op::TailGlobal { g, base, argc } => {
-                    if let Some(v) = self.call_global(f, g, base, argc, None)? {
+                Op::TailGlobal {
+                    g,
+                    base,
+                    argc,
+                    keep,
+                } => {
+                    if let Some(v) = self.call_global(f, g, base, argc, None, keep)? {
                         return Ok(v);
                     }
                 }
@@ -632,7 +659,7 @@ impl Vm {
                         captured: Rc::clone(&group.captured),
                         group: Some(group),
                         dst: f.base + dst as usize,
-                        then: Vec::new(),
+                        then: Box::default(),
                         call_site: Some(f.proto.spans[f.pc - 1]),
                     };
                     self.push(f, next)?;
@@ -649,6 +676,28 @@ impl Vm {
                     f.proto = proto;
                     f.pc = 0;
                     f.call_site = Some(span);
+                }
+                Op::OnArray {
+                    op,
+                    dst,
+                    native,
+                    base,
+                } => {
+                    let first = f.base + base as usize;
+                    let v = if let Some(v) = self.array_op(op, first) {
+                        v
+                    } else {
+                        let span = f.proto.spans[f.pc - 1];
+                        let depth = self.depth();
+                        call_native(
+                            &f.proto.natives[native as usize],
+                            &mut self.stack[first..first + op.arity() as usize],
+                            depth,
+                            span,
+                        )
+                        .inspect_err(|_| mark_raise(span))?
+                    };
+                    reg!(self, f, dst) = v;
                 }
                 Op::Native {
                     dst,
@@ -863,6 +912,31 @@ impl Vm {
                     reg!(self, f, 0) = implementation;
                 }
             }
+        }
+    }
+
+    /// The plain case of `op` on the temporaries at `first`, consuming them;
+    /// `None`, with them untouched, for anything the host must report.
+    fn array_op(&mut self, op: ArrayOp, first: usize) -> Option<Value> {
+        let Value::Array(array) = &self.stack[first] else {
+            return None;
+        };
+        let at = match op {
+            ArrayOp::Len => return Some(Value::Int(array.len() as i64)),
+            ArrayOp::Push => None,
+            ArrayOp::Set => match self.stack[first + 1] {
+                Value::Int(i) => Some(usize::try_from(i).ok().filter(|i| *i < array.len())?),
+                _ => return None,
+            },
+        };
+        let array = array.clone();
+        // The only other reference, so an unshared array is updated in place.
+        self.stack[first] = Value::Unit;
+        let from = first + if at.is_some() { 2 } else { 1 };
+        let value = std::mem::replace(&mut self.stack[from], Value::Unit);
+        match at {
+            Some(i) => array.set(i, value).map(Value::Array),
+            None => Some(Value::Array(array.push(value))),
         }
     }
 

@@ -335,6 +335,17 @@ LocalBinding ::= ValueDeclaration Expression
 A binding followed by its continuation, both governed by §15's newline
 rule for where each part ends.
 
+### 7.4a Loops (`ADR-039`)
+
+```
+Loop       ::= "↻" Expression Body
+             | "↻" Body Expression
+             | "∀" name "←" Expression Body
+Body       ::= "{" Statement+ "}"
+Statement  ::= name "≔" "˚"? Expression | Loop | Expression
+LocalLoop  ::= Loop Expression
+```
+
 ### 7.5 Conditional — no dedicated tokens at all
 ```
 Conditional ::= "⟡" Expression "{" "◉" "→" Expression "⟢" "◎" "→" Expression "}"
@@ -640,6 +651,8 @@ SumBody             ::= "{" Variant ("⟢" Variant)* "}"
 Variant             ::= Tag ( "(" Type? ("," Type)* ")" )?
 RecordBody          ::= "{" FieldName ":" Type ("⟢" FieldName ":" Type)* "}"
 TupleBody           ::= "(" Type ("," Type)* ")"
+-- A tuple value, type or pattern is "(" x "," x ("," x)* ")", two to
+-- eight elements (ADR-038).
 
 ExceptionDeclaration ::= "☈" Variant
 ```
@@ -896,8 +909,9 @@ other production in this document uses it.
 
 ## 15. Whitespace and newline rules
 
-**Newlines are not significant.** No indentation sensitivity, no implicit
-statement terminator. This is a real, load-bearing rule, not an evasion —
+**Newlines are not significant**, with one exception (`ADR-038`): a `(` or
+`[` that begins a line does not call or index the expression before it. There
+is no indentation sensitivity and no statement terminator. This is a real, load-bearing rule, not an evasion —
 argued precisely, because "ordinary precedence" is exactly the kind of
 prose this document was asked not to rely on:
 

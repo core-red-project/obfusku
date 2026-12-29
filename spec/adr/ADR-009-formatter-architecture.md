@@ -1,7 +1,7 @@
 # ADR-009 — Formatter operates on the surface AST, before desugaring, with no comment preservation
 
 ## Status
-Accepted
+Accepted. Its choice not to preserve comments no longer holds: `fmt` now keeps them, reading them from the lexer alongside the tokens (`format_with_comments`).
 
 ## Context
 A formatter must work on ill-typed or in-progress code, which means it cannot depend on the desugaring, typecheck, or runtime layers, and must operate before desugaring rather than after.

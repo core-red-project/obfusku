@@ -23,7 +23,10 @@ x86_64-pc-windows-msvc)
   ;;
 esac
 
-cargo build --release --locked --target "$TARGET" -p obfusku-cli -p obfusku-lsp
+# The interpreter is built with profile-guided optimization; the server only
+# analyses, so it takes a plain release build.
+bash scripts/pgo.sh
+cargo build --release --locked --target "$TARGET" -p obfusku-lsp
 mkdir -p dist
 cp "target/$TARGET/release/obfusku$ext" "dist/obfusku-$suffix$ext"
 cp "target/$TARGET/release/obfusku-lsp$ext" "dist/obfusku-lsp-$suffix$ext"

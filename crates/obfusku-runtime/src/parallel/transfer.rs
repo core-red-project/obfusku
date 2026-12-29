@@ -4,7 +4,7 @@ use super::failure;
 use crate::eval::code::{GroupProto, Op, Source, Table};
 use crate::eval::{Proto, Raised};
 use crate::ir::GlobalCell;
-use crate::persistent::{PMap, PVec, Text};
+use crate::persistent::{HMap, PMap, PVec, Text};
 use crate::value::{ClosureData, Group, NativeFn, Value};
 use crate::variants::FieldCache;
 use obfusku_diagnostics::Span;
@@ -27,6 +27,7 @@ pub(super) enum Packed {
     Adt(String, Vec<Packed>),
     Array(Vec<Packed>),
     Map(Vec<(Packed, Packed)>),
+    Hash(Vec<(Packed, Packed)>),
     Set(Vec<(Packed, Packed)>),
     Closure {
         proto: usize,
@@ -127,6 +128,11 @@ impl Packer {
             Value::Array(v) => Packed::Array(self.values(v.iter())?),
             Value::Map(m) => Packed::Map(self.entries(m)?),
             Value::Set(m) => Packed::Set(self.entries(m)?),
+            Value::Hash(m) => Packed::Hash(
+                m.iter()
+                    .map(|(k, v)| Ok((self.value(k)?, self.value(v)?)))
+                    .collect::<Packing<_>>()?,
+            ),
             Value::Closure(c) => Packed::Closure {
                 proto: self.proto(&c.proto)?,
                 args: self.values(&c.args)?,
@@ -340,6 +346,11 @@ impl<'a> Unpacker<'a> {
             Packed::Array(items) => Value::Array(PVec::from_vec(self.values(items)?)),
             Packed::Map(entries) => Value::Map(self.entries(entries)?),
             Packed::Set(entries) => Value::Set(self.entries(entries)?),
+            Packed::Hash(entries) => {
+                Value::Hash(entries.iter().try_fold(HMap::new(), |map, (k, v)| {
+                    Ok(map.insert(self.value(k)?, self.value(v)?))
+                })?)
+            }
             Packed::Closure {
                 proto,
                 args,

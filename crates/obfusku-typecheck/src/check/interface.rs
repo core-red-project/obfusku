@@ -16,10 +16,11 @@ const IMPLEMENTS: &str = "⊨ ";
 
 /// The built-in types an interface may be implemented for, with how many
 /// arguments each takes.
-const BUILTIN_GENERICS: [(&str, usize); 5] = [
+const BUILTIN_GENERICS: [(&str, usize); 6] = [
     ("Array", 1),
     ("Map", 2),
     ("Set", 1),
+    ("Hash", 2),
     ("⌭", 0),
     ("Exception", 0),
 ];

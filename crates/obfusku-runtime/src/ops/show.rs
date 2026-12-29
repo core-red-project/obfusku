@@ -117,6 +117,20 @@ fn open(v: &Value, out: &mut String, pending: &mut Vec<Part>) {
             queue_seq(s.entries().iter().map(|(k, _)| k), pending);
             pending.push(text("]"));
         }
+        Value::Hash(m) => {
+            out.push_str("Hash[");
+            for (i, (k, val)) in m.iter().enumerate() {
+                if i > 0 {
+                    pending.push(text(", "));
+                }
+                pending.extend([
+                    Part::Value(k.clone()),
+                    text(" ↦ "),
+                    Part::Value(val.clone()),
+                ]);
+            }
+            pending.push(text("]"));
+        }
         Value::Bytes(b) => {
             out.push_str("⌭\"");
             for byte in b.iter() {
@@ -130,7 +144,10 @@ fn open(v: &Value, out: &mut String, pending: &mut Vec<Part>) {
 
 /// A constructor application: a record, or a plain `Tag(args)`.
 fn open_adt(tag: &str, args: &[Value], out: &mut String, pending: &mut Vec<Part>) {
-    out.push_str(tag);
+    // A tuple has no name to write (`ADR-038`).
+    if !tag.starts_with('(') {
+        out.push_str(tag);
+    }
     if args.is_empty() {
         return;
     }

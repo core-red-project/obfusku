@@ -4,8 +4,8 @@
 //! above them like a stack, so a call's arguments are always the topmost
 //! registers and can become the callee's frame.
 
-use super::code::{Cmp, GroupProto, Op, Proto, Reg, Table};
-use crate::ir::{Arm, Member, Node, Pat};
+use super::code::{ArrayOp, Cmp, GroupProto, Op, Proto, Reg, Table};
+use crate::ir::{Arm, Member, Node, Pat, Source};
 use crate::value::Value;
 use crate::variants::FieldCache;
 use obfusku_core::ast::{BinOp, UnOp};
@@ -38,6 +38,8 @@ fn function(name: Rc<str>, arity: u32, slots: u32, body: &Node, siblings: &[u32]
         },
         top: slots.max(arity),
         siblings: siblings.to_vec(),
+        unboxed: Vec::new(),
+        loops: Vec::new(),
     };
     f.tail(body);
     super::last_use::take_dead_moves(&mut f.proto);
@@ -62,68 +64,39 @@ fn slots_needed(node: &Node) -> u32 {
     let mut most = 0;
     let mut pending = vec![node];
     while let Some(node) = pending.pop() {
-        match node {
-            Node::Let { slot, value, body } => {
-                most = most.max(slot + 1);
-                pending.extend([&**value, &**body]);
-            }
-            Node::LetRec {
-                slot,
-                members,
-                body,
-                ..
-            } => {
-                most = most.max(slot + members.len() as u32);
-                pending.push(body);
-            }
-            Node::Catch {
-                body,
-                slot,
-                handler,
-            } => {
-                most = most.max(slot + 1);
-                pending.extend([&**body, &**handler]);
-            }
-            Node::Match { scrutinee, arms } => {
-                pending.push(scrutinee);
-                for arm in arms {
-                    most = most.max(arm.slot + arm.vars);
-                    pending.push(&arm.result);
-                }
-            }
-            Node::Apply { func, args } => {
-                pending.push(func);
-                pending.extend(args.iter().map(|(a, _)| a));
-            }
-            Node::Native { args, .. } => pending.extend(args.iter().map(|(a, _)| a)),
-            Node::MutCell(a)
-            | Node::MutRead(a, _)
-            | Node::Raise(a, _)
-            | Node::Unary { operand: a, .. }
-            | Node::Field { base: a, .. } => pending.push(a),
-            Node::MutRebind {
-                cell: a, value: b, ..
-            }
-            | Node::Binary { lhs: a, rhs: b, .. }
-            | Node::Index {
-                array: a, index: b, ..
-            } => pending.extend([&**a, &**b]),
-            Node::Constructor { args, .. } => pending.extend(args.iter()),
-            Node::Array(items) => pending.extend(items.iter()),
-            Node::Update { base, fields, .. } => {
-                pending.push(base);
-                pending.extend(fields.iter().map(|(_, _, e)| e));
-            }
-            Node::Local(_)
-            | Node::Captured(_)
-            | Node::Sibling(_)
-            | Node::Global(..)
-            | Node::Unbound(..)
-            | Node::Lit(_)
-            | Node::Lambda { .. } => {}
-        }
+        most = most.max(match node {
+            Node::Let { slot, .. } | Node::Catch { slot, .. } | Node::Loop { slot, .. } => slot + 1,
+            Node::LetRec { slot, members, .. } => slot + members.len() as u32,
+            Node::Match { arms, .. } => arms.iter().map(|a| a.slot + a.vars).max().unwrap_or(0),
+            _ => 0,
+        });
+        pending.extend(node.children());
     }
     most
+}
+
+/// Whether `node` uses `slot` other than to read or rebind the cell in it, so
+/// the cell has to exist.
+fn escapes(node: &Node, slot: u32) -> bool {
+    let is_slot = |n: &Node| matches!(n, Node::Local(s) if *s == slot);
+    let mut pending = vec![node];
+    while let Some(node) = pending.pop() {
+        match node {
+            Node::Local(s) if *s == slot => return true,
+            Node::Lambda { captures, .. } | Node::LetRec { captures, .. }
+                if captures.contains(&Source::Local(slot)) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+        match node {
+            Node::MutRead(cell, _) if is_slot(cell) => {}
+            Node::MutRebind { cell, value, .. } if is_slot(cell) => pending.push(value),
+            _ => pending.extend(node.children()),
+        }
+    }
+    false
 }
 
 /// Whether evaluating `node` can neither run other code nor read a cell, so
@@ -194,6 +167,10 @@ struct Lowerer {
     top: Reg,
     /// Arity of each member of the running group, empty outside one.
     siblings: Vec<u32>,
+    /// Slots that hold a mutable variable itself, not a cell.
+    unboxed: Vec<Reg>,
+    /// `(slot, first instruction)` of each enclosing loop.
+    loops: Vec<(Reg, u32)>,
 }
 
 impl Lowerer {
@@ -238,6 +215,32 @@ impl Lowerer {
         let reg = self.take(1);
         self.value(node, reg);
         reg
+    }
+
+    /// The slot of the variable `cell` names, if it has no cell.
+    fn unboxed(&self, cell: &Node) -> Option<Reg> {
+        match cell {
+            Node::Local(slot) if self.unboxed.contains(slot) => Some(*slot),
+            _ => None,
+        }
+    }
+
+    /// [`operand`](Self::operand) of an instruction that runs right after
+    /// `later` is evaluated: a variable is read where it lives when nothing
+    /// in between can rebind it.
+    fn source(&mut self, node: &Node, later: Option<&Node>) -> Reg {
+        let pure = |n: &Node| match n {
+            Node::Local(_) | Node::Captured(_) | Node::Lit(_) => true,
+            Node::MutRead(cell, _) => self.unboxed(cell).is_some(),
+            _ => false,
+        };
+        if let Node::MutRead(cell, _) = node
+            && let Some(slot) = self.unboxed(cell)
+            && later.is_none_or(pure)
+        {
+            return slot;
+        }
+        self.operand(node)
     }
 
     /// `nodes` in consecutive new temporaries; returns the first.
@@ -314,28 +317,59 @@ impl Lowerer {
                 let native = self.proto.natives.len() as u32 - 1;
                 let argc = args.len() as u32;
                 let span = args.last().map_or_else(Span::default, |(_, s)| *s);
-                self.emit(
-                    Op::Native {
+                let op = match ArrayOp::of(&func.name, argc) {
+                    Some(op) => Op::OnArray {
+                        op,
+                        dst,
+                        native,
+                        base,
+                    },
+                    None => Op::Native {
                         dst,
                         native,
                         base,
                         argc,
                     },
-                    span,
-                );
+                };
+                self.emit(op, span);
             }
             Node::MutCell(initial) => {
                 let src = self.operand(initial);
                 self.op(Op::Cell { dst, src });
             }
             Node::MutRead(cell, span) => {
-                let src = self.operand(cell);
-                self.emit(Op::Read { dst, src }, *span);
+                if let Some(src) = self.unboxed(cell) {
+                    if src != dst {
+                        self.op(Op::Move { dst, src });
+                    }
+                } else {
+                    let src = self.operand(cell);
+                    self.emit(Op::Read { dst, src }, *span);
+                }
             }
             Node::MutRebind { cell, value, span } => {
-                let cell = self.operand(cell);
-                let src = self.operand(value);
-                self.emit(Op::Write { dst, cell, src }, *span);
+                if let Some(slot) = self.unboxed(cell) {
+                    self.value(value, slot);
+                    let k = self.constant(Value::Unit);
+                    self.op(Op::Const { dst, k });
+                } else {
+                    let cell = self.operand(cell);
+                    let src = self.operand(value);
+                    self.emit(Op::Write { dst, cell, src }, *span);
+                }
+            }
+            Node::Loop { slot, first, step } => {
+                self.value(first, *slot);
+                self.loops.push((*slot, self.proto.code.len() as u32));
+                // Every way out of `step` leaves `∅` in `dst`.
+                self.value(step, dst);
+                self.loops.pop();
+            }
+            Node::Again(next) => {
+                if let Some(&(slot, to)) = self.loops.last() {
+                    self.value(next, slot);
+                    self.op(Op::Jump { to });
+                }
             }
             Node::Constructor { tag, args } => {
                 let base = self.row(args.iter());
@@ -363,8 +397,8 @@ impl Lowerer {
                 self.op(Op::Array { dst, base, len });
             }
             Node::Index { array, index, span } => {
-                let array = self.operand(array);
-                let index = self.operand(index);
+                let array = self.source(array, Some(index));
+                let index = self.source(index, None);
                 self.emit(Op::Index { dst, array, index }, *span);
             }
             Node::Field {
@@ -434,7 +468,24 @@ impl Lowerer {
     fn block(&mut self, node: &Node, dst: Option<Reg>) {
         match node {
             Node::Let { slot, value, body } => {
-                self.value(value, *slot);
+                match &**value {
+                    Node::MutCell(initial) if !escapes(body, *slot) => {
+                        self.value(initial, *slot);
+                        self.unboxed.push(*slot);
+                        self.into(body, dst);
+                        self.unboxed.pop();
+                        return;
+                    }
+                    // A rebind whose `∅` nobody reads.
+                    Node::MutRebind { cell, value, .. }
+                        if self.unboxed(cell).is_some() && !escapes(body, *slot) =>
+                    {
+                        if let Some(variable) = self.unboxed(cell) {
+                            self.value(value, variable);
+                        }
+                    }
+                    _ => self.value(value, *slot),
+                }
                 self.into(body, dst);
             }
             Node::LetRec {
@@ -535,11 +586,11 @@ impl Lowerer {
         let jump = match node {
             Node::Binary { op, lhs, rhs, span } if comparison(*op).is_some() => {
                 let cmp = comparison(*op).unwrap_or(Cmp::Eq);
-                let a = self.operand(lhs);
+                let a = self.source(lhs, Some(rhs));
                 if let Some(b) = small_int(rhs) {
                     self.emit(Op::UnlessCmpInt { cmp, a, b, to: 0 }, *span)
                 } else {
-                    let b = self.operand(rhs);
+                    let b = self.source(rhs, None);
                     self.emit(Op::UnlessCmp { cmp, a, b, to: 0 }, *span)
                 }
             }
@@ -589,7 +640,7 @@ impl Lowerer {
     }
 
     fn binary(&mut self, op: BinOp, lhs: &Node, rhs: &Node, dst: Reg, span: Span) {
-        let a = self.operand(lhs);
+        let a = self.source(lhs, Some(rhs));
         let immediate = small_int(rhs);
         let fused = match (op, immediate) {
             (BinOp::Mod, Some(b)) => Some(Op::ModInt { dst, a, b }),
@@ -601,7 +652,7 @@ impl Lowerer {
             self.emit(fused, span);
             return;
         }
-        let b = self.operand(rhs);
+        let b = self.source(rhs, None);
         let instruction = match (op, comparison(op)) {
             (BinOp::Add, _) => Op::Add { dst, a, b },
             (BinOp::Sub, _) => Op::Sub { dst, a, b },
@@ -644,14 +695,28 @@ impl Lowerer {
             && known == Some(argc)
         {
             let base = self.take(argc + 1);
-            for (reg, (arg, _)) in (base + 1..).zip(args) {
-                self.value(arg, reg);
+            let mut keep = 0;
+            for (i, (arg, _)) in (0..).zip(args) {
+                // Most tail calls are a loop passing its parameters on.
+                if dst.is_none()
+                    && i < self.proto.arity.min(u32::BITS)
+                    && matches!(arg, Node::Local(slot) if *slot == i)
+                {
+                    keep |= 1 << i;
+                } else {
+                    self.value(arg, base + 1 + i);
+                }
             }
             self.proto.globals.push(Rc::clone(cell));
             let g = self.proto.globals.len() as u32 - 1;
             let op = match dst {
                 Some(dst) => Op::CallGlobal { dst, g, base, argc },
-                None => Op::TailGlobal { g, base, argc },
+                None => Op::TailGlobal {
+                    g,
+                    base,
+                    argc,
+                    keep,
+                },
             };
             self.emit(op, span);
             return;

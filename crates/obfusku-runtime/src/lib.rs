@@ -31,7 +31,7 @@
 //! | `ir` | the resolved tree the evaluator runs |
 //! | `eval` | bytecode, the virtual machine, limits, traces |
 //! | `ops` | generated ordering and rendering ([`show`]) |
-//! | `persistent` | immutable data structures: [`PVec`], [`PMap`], [`Text`] |
+//! | `persistent` | immutable data structures: [`PVec`], [`PMap`], [`HMap`], [`Text`] |
 //! | `variants` | constructor order and record fields, known at run time |
 
 #![warn(missing_docs)]
@@ -48,7 +48,7 @@ pub mod variants;
 
 pub use ops::show;
 pub use parallel::{Host, parallel_map, set_host};
-pub use persistent::{PMap, PVec, Text};
+pub use persistent::{HMap, PMap, PVec, Text};
 pub use program::{
     Evaluated, Fault, closure_from_core, evaluate, evaluate_with_prelude,
     evaluate_with_prelude_traced,

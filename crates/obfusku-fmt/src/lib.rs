@@ -62,10 +62,10 @@ pub fn format(module: &Module) -> String {
 /// Formats a surface module and keeps every comment of `source`.
 ///
 /// `comments` are those the lexer returned for `source`, in order. A comment
-/// between declarations stays between them; one on the same line after a
-/// declaration stays on that line; one inside a declaration moves to just
-/// above it. A blank line before a declaration (or its leading comments) is
-/// kept as one blank line.
+/// before a declaration, local binding or match arm stays before it, and one
+/// on the same line after it stays there; any other moves to just above the
+/// nearest of those. A blank line before a declaration (or its leading
+/// comments) is kept as one blank line.
 #[must_use]
 pub fn format_with_comments(module: &Module, comments: &[Comment], source: &str) -> String {
     comments::print_module(module, comments, source)

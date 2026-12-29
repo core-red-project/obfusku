@@ -7,7 +7,7 @@
 
 use crate::eval::EvalResult;
 use crate::eval::Proto;
-use crate::persistent::{PMap, PVec, Text};
+use crate::persistent::{HMap, PMap, PVec, Text};
 use rust_decimal::Decimal;
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -145,6 +145,8 @@ pub enum Value {
     Map(PMap),
     /// A persistent ordered set (a map whose values are all `Unit`).
     Set(PMap),
+    /// A hash map that lists in insertion order (`ADR-037`).
+    Hash(HMap),
     /// An immutable byte string (`⌭`, `ADR-027`).
     Bytes(Rc<Vec<u8>>),
 }
@@ -257,6 +259,15 @@ fn eq_heads(a: &Value, b: &Value, rest: &mut Vec<(Value, Value)>) -> bool {
                     rest,
                 )
         }
+        (Value::Hash(a), Value::Hash(b)) => {
+            let (ea, eb) = (a.sorted(), b.sorted());
+            ea.len() == eb.len()
+                && eq_items(
+                    ea.iter().flat_map(|(k, v)| [k, v]),
+                    eb.iter().flat_map(|(k, v)| [k, v]),
+                    rest,
+                )
+        }
         (Value::Bytes(a), Value::Bytes(b)) => a == b,
         _ => false,
     }
@@ -283,7 +294,7 @@ impl Value {
     pub(crate) fn is_compound(&self) -> bool {
         matches!(
             self,
-            Value::Adt(_) | Value::Array(_) | Value::Map(_) | Value::Set(_)
+            Value::Adt(_) | Value::Array(_) | Value::Map(_) | Value::Set(_) | Value::Hash(_)
         )
     }
 }

@@ -539,7 +539,8 @@ evaluation order is left to the implementation.
 
 ### 14.1 Guaranteed tail-call elimination — a semantic requirement, not an optimization
 
-Given no general loop construct (§ Appendix) and no laziness anywhere,
+Given no general loop construct in the Core (§ Appendix; the written loops of
+`ADR-039` are sugar for recursion) and no laziness anywhere,
 recursion is the sole mechanism for open-ended iteration. Without a
 guarantee, a program expressing ordinary iteration recursively could
 stack-overflow depending on which conforming implementation runs it —

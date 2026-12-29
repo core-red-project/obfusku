@@ -128,7 +128,13 @@ impl Lowerer {
                 callable,
                 args,
                 span,
-            } => self.lower_application(callable, args, *span, pipe_ref),
+            } => match &**callable {
+                // Only the parser spells a name with `(`: a tuple (`ADR-038`).
+                Expression::Reference(tag, _) if tag.starts_with('(') => {
+                    self.lower_tuple(tag, args, *span, pipe_ref)
+                }
+                _ => self.lower_application(callable, args, *span, pipe_ref),
+            },
             Expression::Pipe {
                 subject,
                 stage,
@@ -174,6 +180,10 @@ impl Lowerer {
             }
             Expression::LocalFunctions { decls, body, span } => {
                 self.lower_local_functions(decls, body, pipe_ref, *span)
+            }
+
+            Expression::Loop { looping, rest, .. } => {
+                self.lower_loop(looping, rest.as_deref(), pipe_ref)
             }
 
             Expression::ArrayLiteral { elements, span } => Ok(core::Expr::ArrayLiteral {
@@ -309,6 +319,24 @@ impl Lowerer {
     /// the whole call is curried over just those (outermost = first hole).
     /// A hole never opens a scope of its own: one inside an argument's own
     /// call belongs to that inner application, which lowers its own `args`.
+    fn lower_tuple(
+        &mut self,
+        tag: &str,
+        args: &[Argument],
+        span: Span,
+        pipe_ref: Option<&str>,
+    ) -> Lowered<core::Expr> {
+        let elements = args.iter().filter_map(|arg| match arg {
+            Argument::Expr(e) => Some(self.lower_expr(e, pipe_ref)),
+            Argument::Hole(_) => None,
+        });
+        Ok(core::Expr::Constructor {
+            tag: tag.to_string(),
+            args: collect_all(elements)?,
+            span,
+        })
+    }
+
     fn lower_application(
         &mut self,
         callable: &Expression,

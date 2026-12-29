@@ -79,12 +79,12 @@ fn replace(path: &Path, text: &str) -> std::io::Result<()> {
     written
 }
 
-#[cfg(test)]
+// Its one test is about links and modes, which only Unix has.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
     #[test]
-    #[cfg(unix)]
     fn replacing_a_file_keeps_its_link_and_permissions() {
         use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("obk-fmt-{}", std::process::id()));

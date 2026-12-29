@@ -205,6 +205,12 @@ pub fn map_of(k: Type, v: Type) -> Type {
     Type::Adt("Map".to_string(), vec![k, v])
 }
 
+/// `Hash k v`.
+#[must_use]
+pub fn hash_of(k: Type, v: Type) -> Type {
+    Type::Adt("Hash".to_string(), vec![k, v])
+}
+
 /// `Set k`.
 #[must_use]
 pub fn set_of(k: Type) -> Type {

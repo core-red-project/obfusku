@@ -15,6 +15,7 @@ impl Lexer<'_> {
                 tokens.push(Token {
                     kind: TokenKind::Eof,
                     span: self.span(self.len, self.len),
+                    starts_line: false,
                 });
                 break;
             };
@@ -136,6 +137,7 @@ impl Lexer<'_> {
         Token {
             kind,
             span: self.span(start, end),
+            starts_line: false,
         }
     }
 }

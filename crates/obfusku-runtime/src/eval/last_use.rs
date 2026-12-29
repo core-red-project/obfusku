@@ -3,31 +3,60 @@
 
 use super::code::{Op, Proto, Source};
 
-/// Jumps only go forward (a loop is a tail call), so one backward pass finds
-/// every register still read after each instruction.
+/// Backward liveness. A loop jumps back, so passes repeat until none finds a
+/// register newly read.
 pub(super) fn take_dead_moves(proto: &mut Proto) {
-    // A raise can leave from anywhere under a handler, so leave those alone.
-    if proto.code.iter().any(|op| matches!(op, Op::Handler { .. })) {
-        return;
-    }
+    // A raise can leave from anywhere under a handler, so whatever the handler
+    // reads stays live all the way to it.
+    let handlers: Vec<(usize, usize)> = proto
+        .code
+        .iter()
+        .enumerate()
+        .filter_map(|(pc, op)| match op {
+            Op::Handler { to, .. } => Some((pc, *to as usize)),
+            _ => None,
+        })
+        .collect();
     let words = proto.registers.div_ceil(64) as usize;
     let mut live_in = vec![vec![0u64; words]; proto.code.len()];
-    for pc in (0..proto.code.len()).rev() {
-        let op = proto.code[pc];
-        let (falls, jump) = successors(op);
-        let mut live = vec![0u64; words];
-        for next in falls.then_some(pc + 1).into_iter().chain(jump) {
-            if let Some(after) = live_in.get(next) {
-                live.iter_mut().zip(after).for_each(|(l, a)| *l |= a);
+    let mut live_out = live_in.clone();
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for pc in (0..proto.code.len()).rev() {
+            let op = proto.code[pc];
+            let (falls, jump) = successors(op);
+            let mut live = vec![0u64; words];
+            for next in falls.then_some(pc + 1).into_iter().chain(jump) {
+                if let Some(after) = live_in.get(next) {
+                    live.iter_mut().zip(after).for_each(|(l, a)| *l |= a);
+                }
+            }
+            live_out[pc].clone_from(&live);
+            if let Some(dst) = written(op) {
+                live[dst as usize / 64] &= !(1 << (dst % 64));
+            }
+            reads(proto, op, |r| live[r as usize / 64] |= 1 << (r % 64));
+            for &(_, to) in handlers.iter().filter(|(from, to)| *from < pc && pc < *to) {
+                for ((before, after), handled) in
+                    live.iter_mut().zip(&mut live_out[pc]).zip(&live_in[to])
+                {
+                    *before |= handled;
+                    *after |= handled;
+                }
+            }
+            if live != live_in[pc] {
+                live_in[pc] = live;
+                changed = true;
             }
         }
-        if let Op::Move { dst, src } = op
+    }
+    for (op, live) in proto.code.iter_mut().zip(live_out) {
+        if let Op::Move { dst, src } = *op
             && live[src as usize / 64] & (1 << (src % 64)) == 0
         {
-            proto.code[pc] = Op::Take { dst, src };
+            *op = Op::Take { dst, src };
         }
-        reads(proto, op, |r| live[r as usize / 64] |= 1 << (r % 64));
-        live_in[pc] = live;
     }
 }
 
@@ -48,6 +77,35 @@ fn successors(op: Op) -> (bool, Option<usize>) {
         | Op::Raise { .. }
         | Op::NoMatch => (false, None),
         _ => (true, None),
+    }
+}
+
+/// The register `op` overwrites whenever it completes. One left out here only
+/// costs a copy.
+fn written(op: Op) -> Option<u32> {
+    match op {
+        Op::Move { dst, .. }
+        | Op::Take { dst, .. }
+        | Op::Int { dst, .. }
+        | Op::Const { dst, .. }
+        | Op::Captured { dst, .. }
+        | Op::Sibling { dst, .. }
+        | Op::Global { dst, .. }
+        | Op::Closure { dst, .. }
+        | Op::Call { dst, .. }
+        | Op::CallGlobal { dst, .. }
+        | Op::CallSibling { dst, .. }
+        | Op::OnArray { dst, .. }
+        | Op::Native { dst, .. }
+        | Op::Construct { dst, .. }
+        | Op::Array { dst, .. }
+        | Op::Arg { dst, .. }
+        | Op::Add { dst, .. }
+        | Op::AddInt { dst, .. }
+        | Op::SubInt { dst, .. }
+        | Op::ModInt { dst, .. }
+        | Op::Index { dst, .. } => Some(dst),
+        _ => None,
     }
 }
 
@@ -88,12 +146,19 @@ fn reads(proto: &Proto, op: Op, mut read: impl FnMut(u32)) {
             }
         }
         Op::Call { base, argc, .. } | Op::TailCall { base, argc } => range(base, argc + 1),
-        Op::CallGlobal { base, argc, .. } | Op::TailGlobal { base, argc, .. } => {
-            range(base + 1, argc);
+        Op::CallGlobal { base, argc, .. } => range(base + 1, argc),
+        Op::TailGlobal {
+            base, argc, keep, ..
+        } => {
+            for i in 0..argc {
+                let kept = i < u32::BITS && keep & (1 << i) != 0;
+                range(if kept { i } else { base + 1 + i }, 1);
+            }
         }
         Op::CallSibling { base, .. } => range(base, proto.registers - base),
         Op::TailSibling { base, argc, .. } => range(base, argc),
         Op::Native { base, argc, .. } | Op::Construct { base, argc, .. } => range(base, argc),
+        Op::OnArray { op, base, .. } => range(base, op.arity()),
         Op::Array { base, len, .. } => range(base, len),
         Op::UnlessCmp { a, b, .. }
         | Op::Add { a, b, .. }

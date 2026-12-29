@@ -6,6 +6,7 @@ use crate::persistent::Text;
 use crate::value::{NativeFn, Value};
 use crate::variants::FieldCache;
 use obfusku_core::ast::{Binding, Expr, Literal, MatchArm, Pattern};
+use obfusku_core::loops::LOOP;
 use obfusku_diagnostics::Span;
 use std::rc::Rc;
 
@@ -176,6 +177,9 @@ impl<'a> Compiler<'a> {
                     name: Rc::from(hint.unwrap_or("λ")),
                 }
             }
+            Expr::Apply { func, arg, .. } if matches!(&**func, Expr::Var(n, _) if n == LOOP) => {
+                Node::Again(Box::new(self.expr(arg, None)))
+            }
             Expr::Apply { .. } => {
                 let mut func = e;
                 let mut spine = Vec::new();
@@ -259,6 +263,9 @@ impl<'a> Compiler<'a> {
                     body: Rc::new(c.expr(body, None)),
                 })
             }
+            Expr::LetRec { bindings, body, .. } if bindings.iter().any(|b| b.name == LOOP) => {
+                self.looping(bindings, body)
+            }
             Expr::LetRec { bindings, body, .. } => {
                 let (members, captures) = self.group(bindings);
                 let names = bindings.iter().map(|b| b.name.clone()).collect();
@@ -297,6 +304,26 @@ impl<'a> Compiler<'a> {
     /// One match arm: the pattern's binders become the arm's frame, in the
     /// order [`Pattern::binders`] lists them, which is the order the
     /// evaluator pushes matched values.
+    /// `letrec $loop = λi → step in $loop(first)`, the only shape the
+    /// desugarer makes.
+    fn looping(&mut self, bindings: &[Binding], body: &Expr) -> Node {
+        let (
+            Some(Expr::Lambda {
+                param, body: step, ..
+            }),
+            Expr::Apply { arg, .. },
+        ) = (bindings.first().map(|b| &b.value), body)
+        else {
+            return Node::Unbound(Rc::from(LOOP), Span::default());
+        };
+        let first = Box::new(self.expr(arg, None));
+        self.scoped(vec![param.clone()], |c, slot| Node::Loop {
+            slot,
+            first,
+            step: Box::new(c.expr(step, None)),
+        })
+    }
+
     fn arm(&mut self, arm: &MatchArm) -> Arm {
         let names: Vec<String> = arm
             .pattern

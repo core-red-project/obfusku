@@ -97,6 +97,7 @@ pub(crate) fn type_key(value: &Value) -> Option<Cow<'static, str>> {
         Value::Array(_) => return Some(Cow::Borrowed("Array")),
         Value::Map(_) => return Some(Cow::Borrowed("Map")),
         Value::Set(_) => return Some(Cow::Borrowed("Set")),
+        Value::Hash(_) => return Some(Cow::Borrowed("Hash")),
         Value::Bytes(_) => return Some(Cow::Borrowed("⌭")),
         Value::Adt(adt) => {
             let found = TABLE.with(|t| t.borrow().variants.get(&*adt.tag).map(|v| v.adt.clone()));

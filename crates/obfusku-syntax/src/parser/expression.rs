@@ -20,6 +20,9 @@ impl Parser<'_> {
     /// value, and `λ name` (as opposed to `λ(`) is a local function. The two
     /// lambda forms differ only in whether a name follows the `λ`.
     fn parse_expression_unguarded(&mut self) -> PResult<Expression> {
+        if matches!(self.peek(), TokenKind::Loop | TokenKind::ForEach) {
+            return self.parse_local_loop();
+        }
         if let TokenKind::Ident(name) = self.peek().clone()
             && !starts_uppercase(&name)
         {
@@ -49,9 +52,8 @@ impl Parser<'_> {
         matches!(self.peek(), TokenKind::Lambda) && matches!(self.peek_at(1), TokenKind::Ident(_))
     }
 
-    /// `LocalBinding ::= ValueDeclaration Expression`. Chains of local
-    /// bindings fall out of the continuation being a full expression.
-    fn parse_local_value_binding(&mut self) -> PResult<Expression> {
+    /// `name ≔ value`, without what follows it.
+    pub(super) fn parse_local_declaration(&mut self) -> PResult<ValueDeclaration> {
         let (name, name_span) = self.ident("a name")?;
         self.expect(&TokenKind::Bind, "'≔'")?;
         let is_mutable = self.eat(&TokenKind::Mut);
@@ -64,7 +66,7 @@ impl Parser<'_> {
         }
         let value = self.parse_expression()?;
         let decl_span = name_span.merge(value.span());
-        let decl = ValueDeclaration {
+        Ok(ValueDeclaration {
             name,
             name_span,
             ty: None,
@@ -72,9 +74,15 @@ impl Parser<'_> {
             is_exported: false,
             value,
             span: decl_span,
-        };
+        })
+    }
+
+    /// `LocalBinding ::= ValueDeclaration Expression`. Chains of local
+    /// bindings fall out of the continuation being a full expression.
+    fn parse_local_value_binding(&mut self) -> PResult<Expression> {
+        let decl = self.parse_local_declaration()?;
         let body = self.parse_expression()?;
-        let span = decl_span.merge(body.span());
+        let span = decl.span.merge(body.span());
         Ok(Expression::LocalValue {
             decl: Box::new(decl),
             body: Box::new(body),
@@ -118,6 +126,10 @@ impl Parser<'_> {
         let mut expr = self.parse_primary()?;
         loop {
             if matches!(self.peek(), TokenKind::LParen | TokenKind::LBracket) {
+                // A bracket opening a line starts something new (`ADR-038`).
+                if self.starts_line() {
+                    return Ok(expr);
+                }
                 self.link()?;
             }
             expr = match self.peek() {
@@ -232,9 +244,20 @@ impl Parser<'_> {
             TokenKind::Catch => self.parse_catch(),
             TokenKind::LParen => {
                 self.advance();
-                let inner = self.parse_expression()?;
-                self.expect(&TokenKind::RParen, "')'")?;
-                Ok(inner)
+                let mut elements = self.comma_list(Self::parse_expression)?;
+                let end = self.expect(&TokenKind::RParen, "')'")?;
+                if elements.len() == 1
+                    && let Some(inner) = elements.pop()
+                {
+                    return Ok(inner);
+                }
+                let span = span.merge(end);
+                let tag = self.tuple(elements.len())?;
+                Ok(Expression::Application {
+                    callable: Box::new(Expression::Reference(tag, span)),
+                    args: elements.into_iter().map(Argument::Expr).collect(),
+                    span,
+                })
             }
             TokenKind::LBracket => self.parse_array_literal(span),
             other => Err(self.error(format!("expected an expression, found {other:?}"))),

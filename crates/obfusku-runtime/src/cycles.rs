@@ -10,7 +10,7 @@
 //! No root set is needed, and anything this does not look inside (a native's
 //! captured state) reads as an outside holder: it can only keep too much.
 
-use crate::persistent::{MapNode, Repr, TrieNode};
+use crate::persistent::{HashTable, MapNode, Repr, TrieNode};
 use crate::value::{Adt, ClosureData, Group, NativeFn, Value};
 use std::cell::RefCell;
 use std::collections::hash_map::Entry;
@@ -70,6 +70,7 @@ pub(crate) enum Handle {
     Trie(Rc<TrieNode>),
     Leaves(Rc<Vec<Value>>),
     Tree(Rc<MapNode>),
+    Hash(Rc<HashTable>),
 }
 
 /// Applies `$f` to whichever `Rc` a [`Handle`] holds.
@@ -86,6 +87,7 @@ macro_rules! with_rc {
             Handle::Trie($rc) => $f,
             Handle::Leaves($rc) => $f,
             Handle::Tree($rc) => $f,
+            Handle::Hash($rc) => $f,
         }
     };
 }
@@ -108,6 +110,7 @@ impl Handle {
             Value::Native(n) => Handle::Native(n.clone()),
             Value::Array(v) => Handle::Vector(v.shared()),
             Value::Map(m) | Value::Set(m) => Handle::Tree(m.shared()?),
+            Value::Hash(m) => Handle::Hash(m.shared()),
             _ => return None,
         })
     }
@@ -136,6 +139,7 @@ impl Handle {
             Handle::Trie(node) => node.edges(out),
             Handle::Leaves(items) => values(items, out),
             Handle::Tree(node) => node.edges(out),
+            Handle::Hash(table) => table.edges(out),
         }
     }
 }
@@ -151,6 +155,7 @@ pub(crate) fn note_write(cell: &Rc<RefCell<Value>>) {
             | Value::Array(_)
             | Value::Map(_)
             | Value::Set(_)
+            | Value::Hash(_)
     );
     if !can_hold {
         return;

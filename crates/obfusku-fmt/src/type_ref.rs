@@ -18,13 +18,21 @@ impl Printer {
                 self.type_ref(result);
             }
             TypeRef::Apply(constructor, argument, _) => {
+                if let Some(elements) = tuple_elements(ty) {
+                    self.parenthesized(|p| {
+                        p.separated(elements, ", ", Printer::type_ref);
+                    });
+                    return;
+                }
                 self.type_ref(constructor);
                 self.spaced(PIPE);
                 // `▷` is left-associative: `Optional ▷ List ▷ ⟁` means
                 // `(Optional ▷ List) ▷ ⟁`, so an applied or function-typed
                 // right operand must be grouped to keep its meaning.
                 self.type_group_if(
-                    matches!(**argument, TypeRef::Apply(..) | TypeRef::Function(..)),
+                    // A tuple brings its own parentheses.
+                    matches!(**argument, TypeRef::Apply(..) | TypeRef::Function(..))
+                        && tuple_elements(argument).is_none(),
                     argument,
                 );
             }
@@ -45,9 +53,26 @@ impl Printer {
     }
 }
 
+/// The element types when `ty` applies a tuple's head to all of them.
+fn tuple_elements(mut ty: &TypeRef) -> Option<Vec<&TypeRef>> {
+    let mut elements = Vec::new();
+    while let TypeRef::Apply(constructor, argument, _) = ty {
+        elements.push(&**argument);
+        ty = constructor;
+    }
+    elements.reverse();
+    matches!(ty, TypeRef::Named(tag, _) if tag.starts_with('(')).then_some(elements)
+}
+
 #[cfg(test)]
 mod tests {
     use crate::testing::format_source;
+
+    #[test]
+    fn a_tuple_type_argument_is_not_wrapped_twice() {
+        let source = "x: Array ▷ (⟁, ⌘) ≔ [(1, \"a\")]\n❧\n";
+        assert_eq!(format_source(source), source);
+    }
 
     /// The annotation of `x: <ty> ≔ …`, extracted from formatted output.
     fn annotation(ty: &str) -> String {

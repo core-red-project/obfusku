@@ -21,6 +21,34 @@ pub(crate) enum Cmp {
     Ge,
 }
 
+/// The array primitives with an instruction of their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ArrayOp {
+    Set,
+    Push,
+    Len,
+}
+
+impl ArrayOp {
+    /// The primitive a host function of this name and arity is.
+    pub(crate) fn of(name: &str, arity: u32) -> Option<ArrayOp> {
+        match (name, arity) {
+            ("⊙", 3) => Some(ArrayOp::Set),
+            ("⊕", 2) => Some(ArrayOp::Push),
+            ("#" | obfusku_core::loops::LENGTH, 1) => Some(ArrayOp::Len),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn arity(self) -> u32 {
+        match self {
+            ArrayOp::Set => 3,
+            ArrayOp::Push => 2,
+            ArrayOp::Len => 1,
+        }
+    }
+}
+
 /// One instruction. `dst` is written only as the last effect of the sequence
 /// that produces a value, so it may name a slot the sequence also reads.
 #[derive(Debug, Clone, Copy)]
@@ -84,10 +112,13 @@ pub(crate) enum Op {
         base: Reg,
         argc: u32,
     },
+    /// Bit `i` of `keep`: argument `i` is parameter `i` unchanged, so it was
+    /// not copied to `base + i`. A self call leaves it where it is.
     TailGlobal {
         g: u32,
         base: Reg,
         argc: u32,
+        keep: u32,
     },
     /// Calls member `member` of the running group, saturated.
     CallSibling {
@@ -99,6 +130,14 @@ pub(crate) enum Op {
         member: u32,
         base: Reg,
         argc: u32,
+    },
+    /// `⊙`, `⊕` or `#` on the registers from `base`. Anything but the plain
+    /// case goes to the host function `native`, which reports the error.
+    OnArray {
+        op: ArrayOp,
+        dst: Reg,
+        native: u32,
+        base: Reg,
     },
     /// A host function given all its arguments.
     Native {

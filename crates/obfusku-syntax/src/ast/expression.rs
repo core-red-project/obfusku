@@ -165,6 +165,16 @@ pub enum Expression {
         /// The whole local group.
         span: Span,
     },
+    /// `ADR-039`: a `↻` or `∀` loop.
+    Loop {
+        /// The loop itself.
+        looping: Box<Loop>,
+        /// What the local chain does afterwards; `None` for a loop that is a
+        /// statement of another loop.
+        rest: Option<Box<Expression>>,
+        /// The loop and its rest.
+        span: Span,
+    },
     /// §7.9: `[a, b, …]`. Empty is legal, unlike a call or a lambda.
     ArrayLiteral {
         /// The elements.
@@ -227,6 +237,7 @@ impl Expression {
             | Expression::NamedConstruction { span: s, .. }
             | Expression::LocalValue { span: s, .. }
             | Expression::LocalFunctions { span: s, .. }
+            | Expression::Loop { span: s, .. }
             | Expression::ArrayLiteral { span: s, .. }
             | Expression::Index { span: s, .. }
             | Expression::Field { span: s, .. }
@@ -286,6 +297,11 @@ impl Expression {
                 out.push(body);
                 out
             }
+            Expression::Loop { looping, rest, .. } => {
+                let mut out = looping.children();
+                out.extend(rest.as_deref());
+                out
+            }
             Expression::ArrayLiteral { elements, .. } => elements.iter().collect(),
             Expression::Index { array, index, .. } => vec![array, index],
             Expression::Field { base, .. } => vec![base],
@@ -316,6 +332,56 @@ impl Argument {
             Argument::Hole(s) => *s,
         }
     }
+}
+
+/// A loop (`ADR-039`).
+#[derive(Debug, Clone)]
+pub struct Loop {
+    /// Which loop.
+    pub kind: LoopKind,
+    /// The statements between the braces; never empty.
+    pub body: Vec<Statement>,
+    /// The loop alone, without what follows it.
+    pub span: Span,
+}
+
+impl Loop {
+    fn children(&self) -> Vec<&Expression> {
+        let body = self.body.iter().map(|statement| match statement {
+            Statement::Bind(decl) => &decl.value,
+            Statement::Run(e) => e,
+        });
+        match &self.kind {
+            LoopKind::While(condition) => std::iter::once(&**condition).chain(body).collect(),
+            LoopKind::DoWhile(condition) => body.chain([&**condition]).collect(),
+            LoopKind::For { array, .. } => std::iter::once(&**array).chain(body).collect(),
+        }
+    }
+}
+
+/// What makes a loop go on.
+#[derive(Debug, Clone)]
+pub enum LoopKind {
+    /// `↻ condition { … }`.
+    While(Box<Expression>),
+    /// `↻ { … } condition`.
+    DoWhile(Box<Expression>),
+    /// `∀ name ← array { … }`.
+    For {
+        /// The name each element takes.
+        name: String,
+        /// The array walked.
+        array: Box<Expression>,
+    },
+}
+
+/// One line of a loop's body.
+#[derive(Debug, Clone)]
+pub enum Statement {
+    /// `name ≔ value`, in scope until the end of the pass.
+    Bind(Box<ValueDeclaration>),
+    /// An expression run for its effect.
+    Run(Expression),
 }
 
 /// `name (":" Type)?` (§7.3): an anonymous lambda's parameter.

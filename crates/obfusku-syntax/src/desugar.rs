@@ -49,6 +49,7 @@
 
 mod constructor;
 mod expression;
+mod loops;
 mod lowerer;
 mod module;
 mod mutability;

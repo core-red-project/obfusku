@@ -11,7 +11,12 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Loops: `↻ cond { … }`, `↻ { … } cond` and `∀ x ← array { … }` (`ADR-039`).
+- A loop runs as a jump, and a mutable variable nothing else can see is kept in a register.
+- Tuples of two to eight elements, `(a, b)`, as values, types and patterns (`ADR-038`).
+- A `(` or `[` that begins a line no longer calls or indexes the expression above it (`ADR-038`).
 - A benchmark against Lua, Python, Ruby and Node (`benches/compare/`).
+- Hash maps (`⧈`, `Hash ▷ k ▷ v`): the `Map` verbs on a table that lists in insertion order (`ADR-037`).
 - A `Cell ▷ T` parameter reads and rebinds (`⚙︎`) the caller's cell; `˚c` passes it on.
 - Interfaces: `⌬` declares one and `⊨` implements it for a type, with dispatch on the first argument (`ADR-034`).
 - `⇶`: a parallel map over an `Array` across the machine's cores (`ADR-036`).
@@ -24,7 +29,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Unshared arrays, maps and sets are updated in place, and calls to top-level functions are direct: up to 5× faster on update-heavy programs (`docs/BENCHMARKS.md`).
+- Unshared arrays, maps and sets are updated in place, calls to top-level functions are direct and cheaper, and `⊙`, `⊕` and `#` are instructions: up to 5× faster on update-heavy programs (`docs/BENCHMARKS.md`).
+- Release binaries of `obfusku` are built with profile-guided optimization (`just pgo`).
 - Rust 1.101 is the toolchain and minimum version; every crate now inherits it, and dependencies are updated.
 - Programs run on a register bytecode virtual machine instead of a tree-walking evaluator (`ADR-032`).
 - `obfusku bundle` embeds only the modules the entry module's imports lead to.
@@ -54,6 +60,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `obfusku fetch` refuses a lock file whose `rev` is not a commit hash; it used to reach `git`, where `--upload-pack=…` ran a command.
+- A program that defines `#` no longer breaks `∀`.
+- A function with `☊` updates arrays in place again instead of copying them.
+- CI on Windows: a newer `install-action`, and no unused import in the formatter's tests.
+- `obfusku fmt` keeps a comment next to the local binding or match arm it was written by, instead of moving it above the function.
 - A parameter named like a top-level `≔˚` cell, or a pattern binder like it, was read as a cell and failed to type.
 - A written `Cell ▷ T` annotation now names the built-in cell type; declaring a type called `Cell` is an error.
 - `✚`, `☠︎`, `✱`, `÷` and `⌗` infer an unknown left operand from the right one, so `λ(x) → x ✚ c` types.

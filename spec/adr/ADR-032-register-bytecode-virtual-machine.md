@@ -40,3 +40,5 @@ behaviour, not the machine. No syntax is added.
 - The last read of a register moves the value out, so a collection that flows
   through a call stays unshared and its native updates it in place. Sharing is
   decided by reference count, so an older version is never altered.
+- `⊙`, `⊕` and `#` have their own instruction; a case that must raise falls
+  back to the native, which words the error.

@@ -11,6 +11,8 @@
 - **Symbolic Primacy**: The foundational design thesis that Unicode symbols embody intrinsic computational semantics rather than acting as cosmetic syntactic sugar over ASCII keywords.
 - **Core AST**: The frozen, desugared intermediate representation over which formal semantics and evaluation rules are strictly defined (`spec/SEMANTIC_CORE.md`).
 - **Surface AST**: The concrete parse tree reflecting source syntax written by programmers, supporting sugar forms like pipelines, hole expressions, and convenience connectives.
+- **Loop (`↻`, `∀ x ← xs`)**: A statement that repeats a `{ }` body while a condition holds, or once per array element; sugar for a tail call.
+- **Tuple (`(a, b)`)**: An unnamed product of two to eight values.
 - **Seal (`❧`)**: The terminal module punctuation token that irrevocably closes the declaration sequence of a file or unit of compilation.
 - **Curried Application (`▷`)**: All functions accept exactly one argument and return a function; multi-argument invocation is expressed as nested curried application.
 - **Algorithm W**: Sound and complete principal type inference engine implementing parametric polymorphism with generic scheme generalization.

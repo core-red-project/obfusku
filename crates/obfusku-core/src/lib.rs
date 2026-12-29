@@ -29,4 +29,6 @@
 
 pub mod ast;
 pub mod exception;
+pub mod loops;
+pub mod tuple;
 pub mod types;

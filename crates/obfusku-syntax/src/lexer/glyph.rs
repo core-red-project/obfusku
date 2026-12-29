@@ -28,6 +28,7 @@ impl Lexer<'_> {
         Some(Token {
             kind,
             span: self.span(start, vs_offset + vs_char.len_utf8()),
+            starts_line: false,
         })
     }
 
@@ -48,6 +49,7 @@ impl Lexer<'_> {
         Token {
             kind,
             span: self.span(start, end),
+            starts_line: false,
         }
     }
 
@@ -82,6 +84,25 @@ impl Lexer<'_> {
             return Some(Token {
                 kind: TokenKind::Ident(name),
                 span: self.span(start, start + len),
+                starts_line: false,
+            });
+        }
+        // `⧈` alone is the empty hash map; before a `Map` verb it names that
+        // operation on one (`ADR-037`).
+        if c == '⧈' {
+            self.chars.next();
+            let mut end = start + c.len_utf8();
+            let mut name = c.to_string();
+            if let Some(&(i, verb @ ('⊎' | '⊖' | '⌕' | '⊛' | '⌸' | '⌹'))) = self.chars.peek()
+            {
+                self.chars.next();
+                end = i + verb.len_utf8();
+                name.push(verb);
+            }
+            return Some(Token {
+                kind: TokenKind::Ident(name),
+                span: self.span(start, end),
+                starts_line: false,
             });
         }
         let name = match c {
@@ -98,6 +119,7 @@ impl Lexer<'_> {
         Some(Token {
             kind: TokenKind::Ident(name),
             span: self.span(start, start + c.len_utf8()),
+            starts_line: false,
         })
     }
 
@@ -142,6 +164,7 @@ impl Lexer<'_> {
         Some(Token {
             kind: TokenKind::Ident(name),
             span: self.span(start, end),
+            starts_line: false,
         })
     }
 
@@ -158,6 +181,9 @@ impl Lexer<'_> {
             '⟳' => TokenKind::Export,
             '⟲' => TokenKind::Import,
             '⟡' => TokenKind::Match,
+            '↻' => TokenKind::Loop,
+            '∀' => TokenKind::ForEach,
+            '←' => TokenKind::From,
             '⟢' => TokenKind::ArmSep,
             '◉' => TokenKind::Bool(true),
             '◎' => TokenKind::Bool(false),
@@ -200,6 +226,7 @@ impl Lexer<'_> {
         Some(Token {
             kind,
             span: self.span(start, start + c.len_utf8()),
+            starts_line: false,
         })
     }
 }

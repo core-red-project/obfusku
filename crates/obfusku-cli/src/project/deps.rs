@@ -121,6 +121,15 @@ fn read_lock(root: &Path) -> Result<Vec<LockEntry>, Diagnostic> {
     {
         let field = |k: &str| pkg.get(k).and_then(toml::Value::as_str).map(str::to_string);
         match (field("source"), field("ref"), field("rev")) {
+            // It reaches `git` and names a cache folder, and the file comes
+            // with whatever project was downloaded.
+            (Some(_), Some(_), Some(rev)) if !is_full_sha(&rev) => {
+                return Err(host_error(format!(
+                    "invalid lock file '{}': rev must be a full 40-character commit hash; \
+                     delete the file and run 'obfusku fetch'",
+                    path.display()
+                )));
+            }
             (Some(source), Some(reference), Some(rev)) => out.push(LockEntry {
                 source,
                 reference,
@@ -478,6 +487,18 @@ mod tests {
         .unwrap();
         let e = load_packages(&dir).unwrap_err();
         assert!(e.message.contains("obfusku fetch"), "{}", e.message);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_lock_rev_that_is_not_a_hash_is_refused_before_it_reaches_git() {
+        let dir = scratch("lock-rev");
+        for rev in ["--upload-pack=touch x", "../..", "", "abc"] {
+            let lock = format!("[[package]]\nsource = \"u\"\nref = \"branch:m\"\nrev = {rev:?}\n");
+            std::fs::write(dir.join(LOCK_FILE_NAME), lock).unwrap();
+            let e = read_lock(&dir).unwrap_err();
+            assert!(e.message.contains("commit hash"), "{}", e.message);
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -27,6 +27,8 @@ use super::marshal::{
     set_of, vec_from_list,
 };
 use super::registry::Registry;
+mod hash;
+
 use obfusku_runtime::PMap;
 use obfusku_runtime::PVec;
 use obfusku_runtime::Value;
@@ -156,14 +158,16 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         Rc::new(|a| obfusku_runtime::parallel_map(&a[0], &array_arg("⇶", &a[1])?)),
     );
 
-    r.add(
-        "#",
-        &[0],
-        &[],
-        func(array_of(t.clone()), Type::Int),
-        1,
-        Rc::new(|a| Ok(Value::Int(array_arg("#", &a[0])?.len() as i64))),
-    );
+    for name in ["#", obfusku_core::loops::LENGTH] {
+        r.add(
+            name,
+            &[0],
+            &[],
+            func(array_of(t.clone()), Type::Int),
+            1,
+            Rc::new(|a| Ok(Value::Int(array_arg("#", &a[0])?.len() as i64))),
+        );
+    }
     r.add(
         "⊙",
         &[0],
@@ -437,6 +441,8 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
             ))
         }),
     );
+
+    hash::add(&mut r);
 
     // ── Set ────────────────────────────────────────────────────────────
     r.add(
