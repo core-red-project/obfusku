@@ -10,14 +10,21 @@ use std::rc::Rc;
 /// One AVL node. `height` drives balancing and `size` makes `len` O(1).
 #[derive(Debug, Clone)]
 pub(crate) struct Node {
+    /// The key.
     key: Value,
+    /// The value.
     val: Value,
+    /// Smaller keys.
     left: Link,
+    /// Larger keys.
     right: Link,
+    /// Height, for balancing.
     height: u8,
+    /// Entries in the subtree.
     size: usize,
 }
 
+/// A subtree, or nothing.
 type Link = Option<Rc<Node>>;
 
 /// Height of a subtree; an empty one has height 0.
@@ -184,10 +191,12 @@ fn remove(link: &Link, key: &Value) -> Link {
 /// A `Set` is a `PMap` whose values are all `Unit`.
 #[derive(Debug, Clone, Default)]
 pub struct PMap {
+    /// The tree.
     root: Link,
 }
 
 impl Node {
+    /// Adds what this map holds to a cycle scan.
     pub(crate) fn edges(&self, out: &mut Vec<Handle>) {
         out.extend([&self.key, &self.val].into_iter().filter_map(Handle::of));
         out.extend(

@@ -5,6 +5,7 @@ use super::token::{Token, TokenKind};
 use obfusku_diagnostics::Diagnostic;
 
 impl Lexer<'_> {
+    /// A string literal.
     pub(super) fn scan_string(&mut self, start: usize) -> Result<Token, Diagnostic> {
         self.chars.next(); // consume opening quote
         let mut value = String::new();

@@ -29,6 +29,7 @@ use std::collections::{HashMap, HashSet};
 /// from the registries, so adding a native is a conscious decision about
 /// which family gates it.
 const CONSOLE: &[&str] = &["⌁↑", "⌁↓", "⌁↑⍉", "⌁↑⎙", "⌁↓⎙", "⌁⍰⎙", "⌁↑⎚", "⌁↓⎚", "⌁⍰⌖"];
+/// Natives behind `fs`.
 const FS: &[&str] = &[
     "⌁↓⌬",
     "⌁↑⌬",
@@ -46,13 +47,21 @@ const FS: &[&str] = &[
     "⌁↓⌭",
     "⌁↑⌭",
 ];
+/// Natives behind `env`.
 const ENV: &[&str] = &["⌁↓⎈"];
+/// Natives behind `args`.
 const ARGS: &[&str] = &["⌁↓⌥"];
+/// Natives behind `clock`.
 const CLOCK: &[&str] = &["⌁↓⧗", "⌁↓⧖", "⌁↑⧗"];
+/// Natives behind `random`.
 const RANDOM: &[&str] = &["⌁↓⚀", "⌁↓⚁"];
+/// Natives behind `exit`.
 const EXIT: &[&str] = &["⌁↯"];
+/// Natives behind `run`.
 const RUN: &[&str] = &["⌁⇅⏵"];
+/// Natives behind `net` that reach out.
 const CONNECT: &[&str] = &["⌁⊕⊶", "⌁⊕⊷", "⌁↓⊶", "⌁↑⊶", "⌁⊖⊶", "⌁⇅"];
+/// Natives behind `net` that accept connections.
 const LISTEN: &[&str] = &["⌁⊕⊸", "⌁↓⊸", "⌁⊖⊸"];
 
 /// Native name → the family that gates it, for every denied family.

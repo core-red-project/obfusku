@@ -26,6 +26,7 @@
 //! surface, meaning belongs here.
 
 #![warn(missing_docs)]
+#![cfg_attr(not(test), warn(clippy::missing_docs_in_private_items))]
 
 pub mod ast;
 pub mod exception;

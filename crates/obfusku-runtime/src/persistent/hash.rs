@@ -37,6 +37,7 @@ fn float_bits(x: f64) -> u64 {
     }
 }
 
+/// Hashes a key consistently with structural equality.
 fn hash_value(value: &Value, state: &mut impl Hasher) {
     // The usual keys first, without the worklist.
     match value {
@@ -88,12 +89,14 @@ fn hash_value(value: &Value, state: &mut impl Hasher) {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Table {
     // The checker rejects keys that could change: cells have no order.
+    /// Position of each key in the entries.
     index: HashMap<Key, usize>,
     /// `None` where an entry was removed.
     entries: Vec<Option<(Value, Value)>>,
 }
 
 impl Table {
+    /// Adds what this map holds to a cycle scan.
     pub(crate) fn edges(&self, out: &mut Vec<Handle>) {
         for (key, val) in self.entries.iter().flatten() {
             out.extend([key, val].into_iter().filter_map(Handle::of));

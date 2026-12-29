@@ -22,6 +22,7 @@ pub(super) fn lower(node: &Node, at: Span) -> Rc<Proto> {
     function(Rc::from("λ"), 0, slots_needed(node), node, &[], &names)
 }
 
+/// Compiles one function body to a [`Proto`].
 fn function(
     name: Rc<str>,
     arity: u32,
@@ -157,6 +158,7 @@ fn is_inert(node: &Node) -> bool {
     }
 }
 
+/// The comparison instruction for `op`, if it has one.
 fn comparison(op: BinOp) -> Option<Cmp> {
     Some(match op {
         BinOp::Eq => Cmp::Eq,
@@ -169,6 +171,7 @@ fn comparison(op: BinOp) -> Option<Cmp> {
     })
 }
 
+/// `node` as an integer that fits in an instruction.
 fn small_int(node: &Node) -> Option<i32> {
     match node {
         Node::Lit(Value::Int(i)) => i32::try_from(*i).ok(),
@@ -194,7 +197,9 @@ fn as_branch(arms: &[Arm]) -> Option<(&Node, &Node)> {
     })
 }
 
+/// The state of one function being compiled.
 struct Lowerer {
+    /// The function built so far.
     proto: Proto,
     /// The next free temporary.
     top: Reg,
@@ -209,6 +214,7 @@ struct Lowerer {
 }
 
 impl Lowerer {
+    /// Appends an instruction with its source and returns its position.
     fn emit(&mut self, op: Op, span: Span) -> usize {
         self.proto.code.push(op);
         let span = if span == Span::default() {
@@ -220,6 +226,7 @@ impl Lowerer {
         self.proto.code.len() - 1
     }
 
+    /// [`Self::emit`] for an instruction that cannot fail.
     fn op(&mut self, op: Op) -> usize {
         self.emit(op, Span::default())
     }
@@ -230,6 +237,7 @@ impl Lowerer {
         self.proto.code[at] = self.proto.code[at].jumping_to(target);
     }
 
+    /// Reserves `n` consecutive registers.
     fn take(&mut self, n: u32) -> Reg {
         let first = self.top;
         self.top += n;
@@ -237,11 +245,13 @@ impl Lowerer {
         first
     }
 
+    /// The index of a constant.
     fn constant(&mut self, value: Value) -> u32 {
         self.proto.consts.push(value);
         self.proto.consts.len() as u32 - 1
     }
 
+    /// The index of a constructor name.
     fn tag(&mut self, tag: &Rc<str>) -> u32 {
         self.proto.tags.push(Rc::clone(tag));
         self.proto.tags.len() as u32 - 1
@@ -614,6 +624,7 @@ impl Lowerer {
         }
     }
 
+    /// Emits a recursive group into the slots from `slot`.
     fn group(&mut self, slot: u32, members: &Rc<[Member]>, captures: &[crate::ir::Source]) {
         let arities: Vec<u32> = members.iter().map(|m| m.arity).collect();
         let protos = members
@@ -631,6 +642,7 @@ impl Lowerer {
         self.op(Op::Group { slot, group });
     }
 
+    /// Emits a match; with no `dst` each arm is in tail position.
     fn matching(&mut self, scrutinee: &Node, arms: &[Arm], dst: Option<Reg>) {
         if let Some((yes, no)) = as_branch(arms) {
             let skip = self.condition(scrutinee);
@@ -709,6 +721,7 @@ impl Lowerer {
         jump
     }
 
+    /// Emits the tests and bindings of one pattern, collecting the jumps to patch.
     fn pattern(&mut self, pat: &Pat, src: Reg, next: &mut Reg, failures: &mut Vec<usize>) {
         match pat {
             Pat::Wild => {}
@@ -745,6 +758,7 @@ impl Lowerer {
         }
     }
 
+    /// Emits a binary operator, preferring the immediate forms.
     fn binary(&mut self, op: BinOp, lhs: &Node, rhs: &Node, dst: Reg, span: Span) {
         let a = self.source(lhs, Some(rhs));
         let immediate = small_int(rhs);
@@ -845,6 +859,7 @@ impl Lowerer {
         }
     }
 
+    /// Emits the call of the registers from `base`; no `dst` means a tail call.
     fn finish_call(&mut self, base: Reg, argc: u32, dst: Option<Reg>, span: Span) {
         let op = match dst {
             Some(dst) => Op::Call { dst, base, argc },

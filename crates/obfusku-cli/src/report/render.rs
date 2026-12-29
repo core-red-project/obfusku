@@ -30,6 +30,7 @@ pub fn diagnostics_map(map: &SourceMap, diagnostics: &[Diagnostic]) -> String {
         .join("\n")
 }
 
+/// Appends `text` escaped for JSON.
 fn escape_json(text: &str, out: &mut String) {
     for c in text.chars() {
         match c {

@@ -10,8 +10,11 @@ use obfusku_diagnostics::{Diagnostic, Span};
 /// A binding whose type is known but possibly still mentions variables a
 /// *later* binding will pin down (`SEMANTIC_CORE.md` §19.1).
 pub(super) struct Pending {
+    /// The binding's name.
     pub(super) name: String,
+    /// Whether `⟳` marks it.
     pub(super) is_exported: bool,
+    /// Where it is.
     pub(super) span: Span,
     /// `Some` if the value restriction allowed generalizing.
     pub(super) generalized: Option<Scheme>,
@@ -59,9 +62,13 @@ impl Pending {
 /// Errors accumulate rather than abort, so one bad binding does not hide the
 /// problems in the others.
 pub(super) struct Session {
+    /// Inference state.
     pub(super) checker: Checker,
+    /// Names in scope.
     pub(super) env: TypeEnv,
+    /// Bindings waiting for their final types.
     pub(super) pending: Vec<Pending>,
+    /// Errors so far.
     pub(super) errors: Vec<Diagnostic>,
 }
 

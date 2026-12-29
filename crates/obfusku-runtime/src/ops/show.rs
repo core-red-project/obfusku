@@ -28,15 +28,20 @@ pub fn show(v: &Value) -> String {
     out
 }
 
+/// Work left when rendering without recursion.
 enum Part {
+    /// A value still to render.
     Value(Value),
+    /// Punctuation to append.
     Text(Cow<'static, str>),
 }
 
+/// Fixed punctuation.
 fn text(s: &'static str) -> Part {
     Part::Text(Cow::Borrowed(s))
 }
 
+/// Appends `s` as a string literal.
 fn escape(s: &str, out: &mut String) {
     out.push('"');
     for c in s.chars() {

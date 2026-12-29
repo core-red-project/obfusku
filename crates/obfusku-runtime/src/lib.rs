@@ -36,6 +36,7 @@
 //! | `parallel` | `⇶`, tasks and channels, each thread working on its own copy |
 
 #![warn(missing_docs)]
+#![cfg_attr(not(test), warn(clippy::missing_docs_in_private_items))]
 
 mod cycles;
 pub mod eval;

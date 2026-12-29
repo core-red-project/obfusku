@@ -30,10 +30,13 @@ fn glyph(op: BinOp) -> &'static str {
 
 /// An operator's accepted operand types, with their wording for diagnostics.
 struct Domain {
+    /// The types an operator takes.
     types: &'static [fn() -> Type],
+    /// How an error names them.
     wording: &'static str,
 }
 
+/// Arithmetic operands.
 const NUMERIC: Domain = Domain {
     types: &[
         || Type::Int,
@@ -46,6 +49,7 @@ const NUMERIC: Domain = Domain {
     wording: "a numeric type",
 };
 
+/// Operands of `✚`.
 const ADDABLE: Domain = Domain {
     types: &[
         || Type::Int,
@@ -60,6 +64,7 @@ const ADDABLE: Domain = Domain {
 };
 
 impl Checker {
+    /// Types a binary operator.
     pub(super) fn infer_binop(
         &mut self,
         op: BinOp,
@@ -92,6 +97,7 @@ impl Checker {
         }
     }
 
+    /// Types a unary operator.
     pub(super) fn infer_unop(
         &mut self,
         op: UnOp,

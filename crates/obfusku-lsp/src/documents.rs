@@ -15,7 +15,9 @@ use std::collections::HashMap;
 /// spelling the client used.
 #[derive(Debug)]
 pub(crate) struct Document {
+    /// As the client sent it, to answer with.
     pub(crate) uri: Uri,
+    /// The buffer's current text.
     pub(crate) text: String,
 }
 
@@ -35,6 +37,7 @@ pub(crate) enum Update {
 /// it cannot key a `HashMap` without tripping Clippy's `mutable_key_type`.
 #[derive(Debug, Default)]
 pub(crate) struct Documents {
+    /// Open documents, by URI string.
     open: HashMap<String, Document>,
 }
 
@@ -78,6 +81,7 @@ impl Documents {
         }
     }
 
+    /// Keeps a new text and asks for its analysis.
     fn store(&mut self, uri: Uri, text: String) -> Update {
         let key = uri.as_str().to_string();
         self.open.insert(key.clone(), Document { uri, text });

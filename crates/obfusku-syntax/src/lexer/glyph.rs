@@ -199,6 +199,7 @@ impl Lexer<'_> {
         })
     }
 
+    /// The glyph token starting with `c`, if `c` starts one.
     pub(super) fn scan_glyph(&mut self, start: usize, c: char) -> Option<Token> {
         let kind = match c {
             '≔' => TokenKind::Bind,

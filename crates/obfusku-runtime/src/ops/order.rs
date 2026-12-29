@@ -35,6 +35,7 @@ pub fn cmp_total(a: &Value, b: &Value) -> Ordering {
 
 /// What is left to compare, the next on top.
 enum Task {
+    /// Two values still to compare.
     Pair(Value, Value),
     /// The verdict of a sequence whose common prefix compared equal.
     Settle(Ordering),

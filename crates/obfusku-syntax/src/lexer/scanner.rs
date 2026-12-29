@@ -115,6 +115,7 @@ impl Lexer<'_> {
         Ok(())
     }
 
+    /// A name.
     fn scan_identifier(&mut self, start: usize) -> Token {
         let mut end = start;
         while let Some(&(i, c)) = self.chars.peek() {

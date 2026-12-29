@@ -22,6 +22,7 @@ use obfusku_runtime::Value;
 use obfusku_typecheck::Prelude;
 use std::collections::HashMap;
 
+/// The library's source.
 const SOURCE: &str = include_str!("stdlib.obk");
 
 /// Everything the stdlib contributes: type schemes, values, and the ADT

@@ -22,6 +22,7 @@ thread_local! {
         const { RefCell::new(None) };
 }
 
+/// This thread's host functions, loaded once per host.
 fn natives() -> Rc<HashMap<String, Value>> {
     NATIVES.with(|cache| {
         let build = || {
@@ -39,11 +40,14 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// A value on its way to another thread.
 struct Parcel {
+    /// The code the value needs.
     graph: Graph,
+    /// The value itself.
     value: Packed,
 }
 
 impl Parcel {
+    /// Copies `value` so another thread can take it.
     fn of(value: &Value) -> Result<Parcel, Raised> {
         let mut packer = Packer::default();
         let value = packer.value(value).map_err(failure)?;
@@ -53,6 +57,7 @@ impl Parcel {
         })
     }
 
+    /// Rebuilds the value on this thread.
     fn open(&self) -> EvalResult {
         Unpacker::new(&self.graph, &natives()).value(&self.value)
     }
@@ -61,9 +66,12 @@ impl Parcel {
 /// What a task ended with: its value, or what it raised and where.
 type Outcome = Result<Parcel, Box<(Parcel, Option<Span>)>>;
 
+/// One spawned task.
 #[derive(Default)]
 struct Task {
+    /// Set once, when it ends.
     outcome: Mutex<Option<Outcome>>,
+    /// Signalled when `outcome` is set.
     ended: Condvar,
 }
 
@@ -82,6 +90,7 @@ impl Drop for Ending {
     }
 }
 
+/// Runs a task's function and packs what it returned or raised.
 fn run(work: &Parcel) -> Outcome {
     let applied = work.open().and_then(|f| apply_value(&f, Value::Unit));
     let span = context::take_raise_span();
@@ -127,6 +136,7 @@ pub fn spawn(f: &Value) -> EvalResult {
     Ok(Value::handle(task))
 }
 
+/// The object behind a handle, or `☇∄` saying `what` was expected.
 fn downcast<'a, T: 'static>(value: &'a Value, what: &str) -> Result<&'a T, Raised> {
     match value {
         Value::Handle(handle) => handle.downcast_ref(),
@@ -159,14 +169,21 @@ pub fn join(task: &Value) -> EvalResult {
     }
 }
 
+/// What a channel holds.
 struct Queue {
+    /// Values sent and not yet received.
     items: VecDeque<Parcel>,
+    /// No more values will be accepted.
     closed: bool,
 }
 
+/// A bounded queue shared between threads.
 struct Channel {
+    /// Values the queue holds before a sender waits.
     room: usize,
+    /// The values and whether it is closed.
     queue: Mutex<Queue>,
+    /// Signalled on every send, receive and close.
     changed: Condvar,
 }
 
@@ -190,6 +207,7 @@ pub fn channel(room: i64) -> EvalResult {
     })))
 }
 
+/// The channel behind `value`, or `☇∄` naming `op`.
 fn channel_of<'a>(value: &'a Value, op: &str) -> Result<&'a Channel, Raised> {
     let channel: &Arc<Channel> = downcast(value, &format!("'{op}' expects a channel"))?;
     Ok(channel)

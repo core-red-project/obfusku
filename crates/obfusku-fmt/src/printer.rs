@@ -19,11 +19,15 @@ const INDENT: &str = "  ";
 /// Printing is infallible: every method appends, nothing reads back.
 #[derive(Debug, Default)]
 pub(crate) struct Printer {
+    /// The text so far.
     out: String,
+    /// Indentation depth.
     depth: usize,
     /// The comments to place, the next one, and the text they came from.
     pub(crate) comments: Vec<Comment>,
+    /// The first comment not yet placed.
     pub(crate) next_comment: usize,
+    /// The source being formatted.
     pub(crate) source: String,
 }
 

@@ -7,24 +7,35 @@ use std::io::{BufRead, BufReader, Read, Write};
 
 /// The most a response's status and headers, or its body, may take.
 const HEAD_LIMIT: u64 = 1 << 16;
+/// Largest response body accepted.
 const BODY_LIMIT: u64 = 1 << 28;
 
+/// What a server answered.
 pub(super) struct Response {
+    /// The status code.
     pub(super) status: i64,
+    /// Headers, with lowercase names.
     pub(super) headers: BTreeMap<String, String>,
+    /// The body.
     pub(super) body: Vec<u8>,
 }
 
+/// The parts of a URL a request needs.
 #[derive(Debug, PartialEq)]
 struct Url<'a> {
+    /// Whether to use TLS.
     secure: bool,
+    /// Host name or address.
     host: &'a str,
+    /// Port, given or implied by the scheme.
     port: u16,
     /// `host[:port]` as written, for the `Host` header.
     authority: &'a str,
+    /// Path and query.
     target: String,
 }
 
+/// Splits an `http` or `https` URL.
 fn parse_url(url: &str) -> Result<Url<'_>, String> {
     let (secure, rest) = if let Some(rest) = url.strip_prefix("https://") {
         (true, rest)
@@ -75,6 +86,7 @@ fn parse_url(url: &str) -> Result<Url<'_>, String> {
     })
 }
 
+/// Whether `s` is a legal method or header name.
 fn is_token(s: &str) -> bool {
     let allowed = |c: char| c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c);
     !s.is_empty() && s.chars().all(allowed)
@@ -150,6 +162,7 @@ fn take(from: &mut impl Read, length: u64, into: &mut Vec<u8>) -> Result<(), Str
     }
 }
 
+/// Reads a chunked body.
 fn chunked(from: &mut impl BufRead) -> Result<Vec<u8>, String> {
     let mut body = Vec::new();
     loop {
@@ -165,6 +178,7 @@ fn chunked(from: &mut impl BufRead) -> Result<Vec<u8>, String> {
     }
 }
 
+/// Reads a response; `has_body` is false for `HEAD`.
 fn read_response(from: &mut impl BufRead, has_body: bool) -> Result<Response, String> {
     let (status, headers) = loop {
         let mut budget = HEAD_LIMIT;

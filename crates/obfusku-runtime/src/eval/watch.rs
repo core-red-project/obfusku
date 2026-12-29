@@ -32,14 +32,17 @@ pub fn set_watcher(watcher: Option<Box<dyn Watcher>>) {
     WATCHER.with(|w| *w.borrow_mut() = watcher);
 }
 
+/// Whether a debugger or profiler is attached.
 pub(super) fn is_watching() -> bool {
     WATCHING.get()
 }
 
+/// Whether source names must be kept for one.
 pub(crate) fn is_keeping() -> bool {
     KEEPING.get()
 }
 
+/// Tells the watcher about the instruction about to run.
 pub(super) fn notify(vm: &Vm, frame: &Frame) {
     WATCHER.with(|w| {
         if let Some(watcher) = w.borrow_mut().as_mut() {
@@ -51,22 +54,30 @@ pub(super) fn notify(vm: &Vm, frame: &Frame) {
 /// Where a variable lives while its name is in scope.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum At {
+    /// In a register of the frame.
     Register(u32),
+    /// Among the closure's captured values.
     Captured(u32),
 }
 
 /// A source name, and the instructions `from..to` it is visible to.
 #[derive(Debug, Clone)]
 pub(crate) struct Var {
+    /// The source name.
     pub(crate) name: Rc<str>,
+    /// Where its value is.
     pub(crate) at: At,
+    /// First instruction that sees it.
     pub(crate) from: u32,
+    /// The instruction after the last that does.
     pub(crate) to: u32,
 }
 
 /// The running frame, as a watcher may look at it.
 pub struct Spot<'a> {
+    /// The machine, for the callers.
     vm: &'a Vm,
+    /// The frame about to run.
     frame: &'a Frame,
 }
 

@@ -8,6 +8,7 @@ use lsp_types::notification::{Notification as _, PublishDiagnostics};
 use lsp_types::{Diagnostic, PublishDiagnosticsParams, Uri};
 use std::error::Error;
 
+/// A failure of the server itself.
 type ServerResult<T> = Result<T, Box<dyn Error>>;
 
 /// Serves `connection` until the client asks to shut down or hangs up.
@@ -48,7 +49,9 @@ pub(crate) fn run(connection: &Connection) -> ServerResult<()> {
 /// The work one batch of messages asks for.
 #[derive(Debug, Default)]
 struct Pending {
+    /// Documents to analyze.
     analyze: Vec<String>,
+    /// Closed documents, whose diagnostics go away.
     cleared: Vec<Uri>,
 }
 
@@ -70,6 +73,7 @@ impl Pending {
     }
 }
 
+/// Checks one document and publishes the result.
 fn publish_analysis(connection: &Connection, documents: &Documents, key: &str) -> ServerResult<()> {
     let Some(document) = documents.get(key) else {
         return Ok(());
@@ -84,6 +88,7 @@ fn publish_analysis(connection: &Connection, documents: &Documents, key: &str) -
     )
 }
 
+/// Sends a document's diagnostics.
 fn publish(connection: &Connection, uri: Uri, diagnostics: Vec<Diagnostic>) -> ServerResult<()> {
     let params = PublishDiagnosticsParams {
         uri,

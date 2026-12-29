@@ -52,6 +52,7 @@ pub fn parse(tokens: &[Token], _source_id: SourceId) -> Result<Module, Vec<Diagn
     .parse_module()
 }
 
+/// A parse result; the parser stops at its first error.
 type PResult<T> = Result<T, Vec<Diagnostic>>;
 
 /// Open nested expressions, patterns and types allowed.
@@ -60,8 +61,11 @@ const MAX_NESTING: usize = 2048;
 /// build a left-deep tree *without* nesting, so they need their own bound.
 const MAX_CHAIN: usize = 100_000;
 
+/// The cursor over the tokens.
 struct Parser<'a> {
+    /// The tokens, ending in end of input.
     tokens: &'a [Token],
+    /// The next one.
     pos: usize,
     /// Open nested expressions, patterns and types.
     depth: usize,
@@ -106,10 +110,12 @@ fn starts_uppercase(name: &str) -> bool {
 impl Parser<'_> {
     // ---- cursor ----
 
+    /// The next token's kind.
     fn peek(&self) -> &TokenKind {
         &self.tokens[self.pos].kind
     }
 
+    /// The kind `offset` tokens ahead.
     fn peek_at(&self, offset: usize) -> &TokenKind {
         let i = (self.pos + offset).min(self.tokens.len() - 1);
         &self.tokens[i].kind
@@ -128,6 +134,7 @@ impl Parser<'_> {
         Ok(tuple_tag(arity))
     }
 
+    /// Where the next token is.
     fn peek_span(&self) -> Span {
         self.tokens[self.pos].span
     }
@@ -151,6 +158,7 @@ impl Parser<'_> {
         matched
     }
 
+    /// An error at the next token.
     fn error(&self, message: impl Into<String>) -> Vec<Diagnostic> {
         vec![Diagnostic::error(message, self.peek_span())]
     }

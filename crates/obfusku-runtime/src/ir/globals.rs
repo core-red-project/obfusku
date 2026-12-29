@@ -35,14 +35,17 @@ impl GlobalCell {
         })
     }
 
+    /// Lets calls of this binding copy its body.
     pub(crate) fn allow_inlining(&self, template: Rc<Template>) {
         let _ = self.inline.set(template);
     }
 
+    /// The body to copy, if it may be.
     pub(super) fn template(&self) -> Option<&Rc<Template>> {
         self.inline.get()
     }
 
+    /// Records that calls with `arity` arguments are saturated.
     pub(crate) fn declare_arity(&self, arity: u32) {
         self.declared.set(Some(arity));
     }

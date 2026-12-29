@@ -20,20 +20,26 @@ pub struct Text(Rc<Node>);
 /// A rope node: a leaf holds its flat text from construction; an interior
 /// node holds its halves and caches the flat text on first read.
 struct Node {
+    /// Length in bytes.
     len: usize,
+    /// The joined text, once something read it.
     flat: OnceCell<Rc<str>>,
+    /// The two halves of a concatenation.
     children: Option<(Text, Text)>,
+    /// Where characters start, once something indexed them.
     chars: OnceCell<CharIndex>,
 }
 
 /// Lets a character position be found without walking from the start.
 struct CharIndex {
+    /// Characters in the text.
     count: usize,
     /// Byte offset of every `STRIDE`th character; empty for ASCII, where
     /// positions and offsets coincide.
     offsets: Box<[usize]>,
 }
 
+/// Characters between two recorded offsets.
 const STRIDE: usize = 64;
 
 impl Text {
@@ -74,6 +80,7 @@ impl Text {
         &self[self.byte_of(start)..self.byte_of(start.saturating_add(len))]
     }
 
+    /// The byte offset of character `at`.
     fn byte_of(&self, at: usize) -> usize {
         let index = self.char_index();
         if at >= index.count {
@@ -89,6 +96,7 @@ impl Text {
             .map_or(self.byte_len(), |(i, _)| from + i)
     }
 
+    /// The character index, built on first use.
     fn char_index(&self) -> &CharIndex {
         self.0.chars.get_or_init(|| {
             let count = self.chars().count();

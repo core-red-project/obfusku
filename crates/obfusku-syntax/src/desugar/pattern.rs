@@ -32,6 +32,7 @@ impl Lowerer {
         })
     }
 
+    /// Lowers sibling patterns, keeping every error.
     fn lower_patterns<'a>(
         &self,
         patterns: impl Iterator<Item = &'a Pattern>,

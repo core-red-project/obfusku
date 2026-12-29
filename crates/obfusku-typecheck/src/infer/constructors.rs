@@ -14,7 +14,9 @@ use std::collections::HashMap;
 /// Fresh per use is what makes constructors generic: `Some(1)` and
 /// `Some("a")` instantiate `Option<t>` independently.
 pub(super) struct VariantInstance {
+    /// The variant's declared shape.
     pub(super) info: VariantInfo,
+    /// What each type parameter was instantiated to.
     pub(super) params: HashMap<String, Type>,
     /// The constructed type, e.g. `Option<?3>`.
     pub(super) adt_ty: Type,
@@ -52,6 +54,7 @@ impl Checker {
         })
     }
 
+    /// Types a constructor application.
     pub(super) fn infer_constructor(
         &mut self,
         tag: &str,
@@ -128,6 +131,7 @@ impl Checker {
         Ok(self.resolve(&elem_ty))
     }
 
+    /// Types a record field access.
     pub(super) fn infer_field(
         &mut self,
         base: &Expr,

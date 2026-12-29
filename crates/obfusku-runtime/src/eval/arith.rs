@@ -146,10 +146,12 @@ fn sized(op: BinOp, lv: &Value, rv: &Value, span: Span) -> EvalResult {
     }
 }
 
+/// A decimal result, or `☇⟁` if it does not fit.
 fn exact(result: Option<Value>, span: Span) -> EvalResult {
     result.ok_or_else(|| Raised(integer_overflow(span)))
 }
 
+/// `☇∄`: an operator applied to operands it does not take.
 fn mismatch(op: BinOp, a: &Value, b: &Value, span: Span) -> Raised {
     Raised(err_value(
         span,

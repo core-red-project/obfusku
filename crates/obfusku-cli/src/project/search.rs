@@ -53,6 +53,7 @@ pub struct ModuleIndex {
     trees: RefCell<HashMap<(PathBuf, bool), Tree>>,
 }
 
+/// Module files by name.
 type Tree = HashMap<String, Vec<PathBuf>>;
 
 impl ModuleIndex {
@@ -77,6 +78,7 @@ impl ModuleIndex {
     }
 }
 
+/// What a set of matches means.
 fn outcome(mut matches: Vec<PathBuf>) -> ModuleSearch {
     match matches.len() {
         0 => ModuleSearch::NotFound,

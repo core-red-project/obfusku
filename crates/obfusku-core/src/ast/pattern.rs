@@ -76,6 +76,7 @@ impl Pattern {
         out
     }
 
+    /// Appends this pattern's binders in the order they are bound.
     fn collect_binders<'a>(&'a self, out: &mut Vec<&'a str>) {
         if let Pattern::Var(name, _) = self {
             out.push(name);

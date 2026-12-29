@@ -72,6 +72,7 @@ pub fn closure_from_core(param: &str, body: &Expr) -> Value {
     eval::eval(&node).unwrap_or(Value::Unit)
 }
 
+/// Wraps a diagnostic as a failed run.
 fn fault(diagnostic: Diagnostic) -> Fault {
     Fault {
         diagnostic,

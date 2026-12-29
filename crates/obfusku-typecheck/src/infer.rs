@@ -49,6 +49,7 @@ use std::rc::Rc;
 /// them, so checking a module stays linear in its bindings.
 #[derive(Clone, Default)]
 pub(crate) struct TypeEnv {
+    /// The prelude's schemes, shared between environments.
     closed: Rc<HashMap<String, Scheme>>,
     /// Members of the recursive groups being inferred: shared too, since a
     /// group can be every function of a module. Shadows `closed`.
@@ -58,6 +59,7 @@ pub(crate) struct TypeEnv {
 }
 
 impl TypeEnv {
+    /// An empty environment.
     pub(crate) fn new() -> Self {
         TypeEnv::default()
     }
@@ -85,6 +87,7 @@ impl TypeEnv {
         }
     }
 
+    /// The scheme of `name`.
     pub(crate) fn get(&self, name: &str) -> Option<&Scheme> {
         self.open
             .get(name)
@@ -134,19 +137,26 @@ pub(crate) fn reject<T>(span: Span, message: impl Into<String>) -> Infer<T> {
 /// (`ADR-025`). Deferred because the operand's type is often still a
 /// variable at the point the operator is seen.
 struct Obligation {
+    /// The type that must satisfy the constraint.
     ty: Type,
+    /// What it must satisfy.
     constraint: Constraint,
+    /// Where it was required.
     span: Span,
 }
 
 /// The mutable state of one module's type check.
 pub(crate) struct Checker {
+    /// Constraints to check once types are known.
     obligations: Vec<Obligation>,
     /// Errors found while discharging obligations inside `generalize`, which
     /// cannot itself fail; surfaced by `finish`.
     deferred: Vec<Diagnostic>,
+    /// What each variable stands for.
     subst: HashMap<TypeVarId, Type>,
+    /// The next fresh variable.
     next_var: u32,
+    /// Known data types.
     adt_registry: AdtRegistry,
     /// Non-fatal findings, currently unreachable `Match` arms.
     pub(crate) warnings: Vec<Diagnostic>,

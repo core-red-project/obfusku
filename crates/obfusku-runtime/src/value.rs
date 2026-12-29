@@ -175,6 +175,7 @@ impl Drop for Value {
     }
 }
 
+/// Drops a long chain of constructors without recursing.
 fn drop_spine(adt: &mut Rc<Adt>) {
     fn take_nested(adt: &mut Rc<Adt>, out: &mut Vec<Value>) {
         if let Some(adt) = Rc::get_mut(adt) {

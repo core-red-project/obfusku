@@ -104,6 +104,7 @@ impl Printer {
         self.expression(&declaration.body, Prec::BOTTOM);
     }
 
+    /// A function parameter.
     fn fn_parameter(&mut self, parameter: &FnParameter) {
         self.push_str(&parameter.name);
         self.push_str(": ");
@@ -139,6 +140,7 @@ impl Printer {
         }
     }
 
+    /// One variant of a type.
     fn variant(&mut self, variant: &VariantDecl) {
         self.push_str(&variant.tag);
         if !variant.fields.is_empty() {

@@ -9,20 +9,25 @@ use super::{PResult, Parser};
 use crate::ast::{BinOp, Expression, UnOp};
 use crate::lexer::TokenKind;
 
+/// Which operator of one precedence level a token is.
 type OperatorOf = fn(&TokenKind) -> Option<BinOp>;
 
+/// `∨`.
 fn or_op(t: &TokenKind) -> Option<BinOp> {
     matches!(t, TokenKind::Or).then_some(BinOp::Or)
 }
 
+/// `⊻`.
 fn xor_op(t: &TokenKind) -> Option<BinOp> {
     matches!(t, TokenKind::Xor).then_some(BinOp::Xor)
 }
 
+/// `∧`.
 fn and_op(t: &TokenKind) -> Option<BinOp> {
     matches!(t, TokenKind::And).then_some(BinOp::And)
 }
 
+/// `≡` and `≠`.
 fn equality_op(t: &TokenKind) -> Option<BinOp> {
     match t {
         TokenKind::EqEq => Some(BinOp::Eq),
@@ -31,6 +36,7 @@ fn equality_op(t: &TokenKind) -> Option<BinOp> {
     }
 }
 
+/// `<`, `>`, `≤` and `≥`.
 fn comparison_op(t: &TokenKind) -> Option<BinOp> {
     match t {
         TokenKind::Lt => Some(BinOp::Lt),
@@ -41,6 +47,7 @@ fn comparison_op(t: &TokenKind) -> Option<BinOp> {
     }
 }
 
+/// `✚` and `☠︎`.
 fn additive_op(t: &TokenKind) -> Option<BinOp> {
     match t {
         TokenKind::Plus => Some(BinOp::Add),
@@ -49,6 +56,7 @@ fn additive_op(t: &TokenKind) -> Option<BinOp> {
     }
 }
 
+/// `✱`, `÷` and `⌗`.
 fn multiplicative_op(t: &TokenKind) -> Option<BinOp> {
     match t {
         TokenKind::Star => Some(BinOp::Mul),
@@ -58,6 +66,7 @@ fn multiplicative_op(t: &TokenKind) -> Option<BinOp> {
     }
 }
 
+/// A binary expression spanning both operands.
 fn binary(op: BinOp, lhs: Expression, rhs: Expression) -> Expression {
     let span = lhs.span().merge(rhs.span());
     Expression::BinaryOp {
@@ -69,14 +78,17 @@ fn binary(op: BinOp, lhs: Expression, rhs: Expression) -> Expression {
 }
 
 impl Parser<'_> {
+    /// The lowest precedence level.
     pub(super) fn parse_or(&mut self) -> PResult<Expression> {
         self.left_associative(Self::parse_xor, or_op)
     }
 
+    /// The `⊻` level.
     fn parse_xor(&mut self) -> PResult<Expression> {
         self.left_associative(Self::parse_and, xor_op)
     }
 
+    /// The `∧` level.
     fn parse_and(&mut self) -> PResult<Expression> {
         self.left_associative(Self::parse_equality, and_op)
     }
@@ -101,10 +113,12 @@ impl Parser<'_> {
         )
     }
 
+    /// The `✚` level.
     fn parse_additive(&mut self) -> PResult<Expression> {
         self.left_associative(Self::parse_multiplicative, additive_op)
     }
 
+    /// The `✱` level.
     fn parse_multiplicative(&mut self) -> PResult<Expression> {
         self.left_associative(Self::parse_unary, multiplicative_op)
     }

@@ -15,7 +15,9 @@ const MASK: usize = WIDTH - 1;
 /// elements. Both are immutable once built and shared through `Rc`.
 #[derive(Debug, Clone)]
 pub(crate) enum Node {
+    /// Up to 32 children.
     Branch(Vec<Rc<Node>>),
+    /// Up to 32 elements.
     Leaf(Vec<Value>),
 }
 
@@ -35,9 +37,13 @@ pub struct PVec(Rc<Repr>);
 /// The vector's parts, behind one pointer to keep `Value` small.
 #[derive(Debug, Clone)]
 pub struct Repr {
+    /// Elements.
     len: usize,
+    /// Bits of the index consumed above the leaves.
     shift: usize,
+    /// The trie of full leaves.
     root: Rc<Node>,
+    /// The last leaf, kept outside the trie so `push` is cheap.
     tail: Rc<Vec<Value>>,
 }
 
@@ -49,6 +55,7 @@ impl PVec {
 }
 
 impl Repr {
+    /// Adds what this node holds to a cycle scan.
     pub(crate) fn edges(&self, out: &mut Vec<Handle>) {
         out.push(Handle::Trie(self.root.clone()));
         out.push(Handle::Leaves(self.tail.clone()));
@@ -56,6 +63,7 @@ impl Repr {
 }
 
 impl Node {
+    /// Adds what this array holds to a cycle scan.
     pub(crate) fn edges(&self, out: &mut Vec<Handle>) {
         match self {
             Node::Branch(children) => out.extend(children.iter().cloned().map(Handle::Trie)),

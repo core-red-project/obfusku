@@ -527,7 +527,7 @@ different role from its old one, not a restoration.
 ⌁↓ : ∅ → ⌘         -- readLine   (read from console)
 ⌁↓⌬ : ⌘ → ⌘         -- readFile   (read a file, path in, content out)
 ⌁↑⌬ : ⌘ → (⌘ → ∅)   -- writeFile  (write a file, curried path then content)
-⌁↓⌂ : ⌘ → List<⌘>   -- listDir   (entry names, ADR-024)
+⌁↓⌂ : ⌘ → ⊘<⌘>   -- listDir   (entry names, ADR-024)
 ⌁↑⌂ : ⌘ → ∅         -- mkdir     (with parents, ADR-024)
 ⌁⍰⌬ : ⌘ → ○         -- exists    (file or directory, ADR-024)
 ⌁⍰⌂ : ⌘ → ○         -- isDir     (ADR-024)
@@ -553,8 +553,8 @@ different role from its old one, not a restoration.
 ⌁⍰⧗ : ⌘ → ⟁         -- modification time, ms since epoch (ADR-027)
 ⌁↑⍉ : ⌘ → ∅         -- eprint    (emit to the error stream, ADR-023)
 ⌁↯ : ⟁ → a          -- exit      (terminate, code 0..=255, ADR-023)
-⌁↓⌥ : ∅ → List<⌘>   -- arguments (program arguments, ADR-022)
-⌁↓⎈ : ⌘ → Optional<⌘> -- env      (environment variable by name, ADR-022)
+⌁↓⌥ : ∅ → ⊘<⌘>   -- arguments (program arguments, ADR-022)
+⌁↓⎈ : ⌘ → ⦰<⌘> -- env      (environment variable by name, ADR-022)
 ```
 
 `⌥` (program arguments) and `⎈` (environment) are further medium marks
@@ -746,8 +746,8 @@ equality mark.
 a fourth and fifth transformation:
 
 ```
-#  length : Array<T> → Int
-⊙  set    : Array<T> → Int → T → Array<T>
+#  length : [T] → Int
+⊙  set    : [T] → Int → T → [T]
 ```
 
 `#` is the root of a cardinality/measurement family — its shape
@@ -836,32 +836,32 @@ Every glyph here is an ordinary single-symbol name, curried, host-provided,
 and persistent (it returns a new value and never mutates its argument).
 
 ```
-Array     ⊕ push        Array<t> → t → Array<t>
-          ⍪ concat      Array<t> → Array<t> → Array<t>
-          ⌷ slice       Int → Int → Array<t> → Array<t>     start, length; clamped
-          ⍳ range       Int → Array<Int>                    0 … n-1
-          ⊠ replicate   Int → t → Array<t>
-          ⍋ sort        Array<t> → Array<t>                 Ord t, stable
-          ⇋ fromList    List<t> → Array<t>
-          ⇌ toList      Array<t> → List<t>
+Array     ⊕ push        [t] → t → [t]
+          ⍪ concat      [t] → [t] → [t]
+          ⌷ slice       Int → Int → [t] → [t]     start, length; clamped
+          ⍳ range       Int → [Int]                    0 … n-1
+          ⊠ replicate   Int → t → [t]
+          ⍋ sort        [t] → [t]                 Ord t, stable
+          ⇋ fromList    ⊘<t> → [t]
+          ⇌ toList      [t] → ⊘<t>
 
-Map       ⍬ empty       Map<k, v>
-          ⊎ insert      Map<k, v> → k → v → Map<k, v>       Ord k, replaces
-          ⊖ remove      Map<k, v> → k → Map<k, v>           Ord k
-          ⌕ lookup      Map<k, v> → k → Optional<v>         Ord k
-          ⊛ size        Map<k, v> → Int
-          ⌸ keys        Map<k, v> → List<k>                 ascending
-          ⌹ values      Map<k, v> → List<v>                 by key
-          ⍇ first key   Map<k, v> → Optional<k>             Ord k, smallest; O(log n)
+Map       ⍬ empty       ⍬<k, v>
+          ⊎ insert      ⍬<k, v> → k → v → ⍬<k, v>       Ord k, replaces
+          ⊖ remove      ⍬<k, v> → k → ⍬<k, v>           Ord k
+          ⌕ lookup      ⍬<k, v> → k → ⦰<v>         Ord k
+          ⊛ size        ⍬<k, v> → Int
+          ⌸ keys        ⍬<k, v> → ⊘<k>                 ascending
+          ⌹ values      ⍬<k, v> → ⊘<v>                 by key
+          ⍇ first key   ⍬<k, v> → ⦰<k>             Ord k, smallest; O(log n)
 
-Set       ⍭ empty       Set<k>
-          ⊌ insert      Set<k> → k → Set<k>                 Ord k
-          ⊝ remove      Set<k> → k → Set<k>                 Ord k
-          ∈ member      Set<k> → k → Bool                   Ord k
-          ⊚ size        Set<k> → Int
-          ⌻ elements    Set<k> → List<k>                    ascending
+Set       ⍭ empty       ⍭<k>
+          ⊌ insert      ⍭<k> → k → ⍭<k>                 Ord k
+          ⊝ remove      ⍭<k> → k → ⍭<k>                 Ord k
+          ∈ member      ⍭<k> → k → Bool                   Ord k
+          ⊚ size        ⍭<k> → Int
+          ⌻ elements    ⍭<k> → ⊘<k>                    ascending
 
-Hash      ⧈ empty       Hash<k, v>                              ADR-037
+Hash      ⧈ empty       ⧈<k, v>                              ADR-037
           ⧈⊎ ⧈⊖ ⧈⌕ ⧈⊛ ⧈⌸ ⧈⌹   the Map verbs, on insertion order; Ord k
 
 ⍕ render   t → Str                                          Show t

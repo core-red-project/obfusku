@@ -346,6 +346,7 @@ pub struct Loop {
 }
 
 impl Loop {
+    /// The direct sub-expressions.
     fn children(&self) -> Vec<&Expression> {
         let body = self.body.iter().map(|statement| match statement {
             Statement::Bind(decl) => &decl.value,

@@ -13,16 +13,22 @@ const LIMIT: usize = 64;
 /// What is needed to compile a function again at a call.
 #[derive(Debug)]
 pub(crate) struct Template {
+    /// The name it keeps in call traces.
     name: Rc<str>,
+    /// Parameter names.
     params: Vec<String>,
+    /// The body to copy.
     body: Rc<Expr>,
     /// The top-level names the body meant where it was written.
     globals: HashMap<String, Rc<GlobalCell>>,
+    /// Nodes in the body, counted against the inlining budget.
     size: usize,
+    /// Where it is written.
     at: Span,
 }
 
 impl Template {
+    /// Parameters.
     pub(crate) fn arity(&self) -> usize {
         self.params.len()
     }
@@ -164,7 +170,9 @@ impl Template {
 pub(super) struct Scope {
     /// The first of the caller's binder positions the body may see.
     base: usize,
+    /// Parameters and where each argument is.
     params: Vec<(String, Source)>,
+    /// The function being copied.
     template: Rc<Template>,
 }
 
@@ -197,6 +205,7 @@ impl Compiler<'_> {
         self.bind_arguments(template, args, Vec::new(), call)
     }
 
+    /// Puts each argument where the copied body will read it.
     fn bind_arguments(
         &mut self,
         template: &Rc<Template>,
@@ -232,6 +241,7 @@ impl Compiler<'_> {
         })
     }
 
+    /// Compiles the copied body in place of a call.
     fn body_of(
         &mut self,
         template: &Rc<Template>,

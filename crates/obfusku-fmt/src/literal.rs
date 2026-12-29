@@ -70,6 +70,7 @@ impl Printer {
     }
 }
 
+/// `value` as a string literal that re-lexes to itself.
 fn quote(value: &str, should_escape_all_non_ascii: bool) -> String {
     let mut literal = String::from('"');
     for c in value.chars() {

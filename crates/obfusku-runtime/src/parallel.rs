@@ -41,6 +41,7 @@ pub fn set_host(host: Host) {
     task::NATIVES.take();
 }
 
+/// A `☇∄` raised on this thread.
 fn failure(message: &str) -> Raised {
     Raised(Value::adt("☇∄", vec![Value::Str(Text::from(message))]))
 }
@@ -48,8 +49,11 @@ fn failure(message: &str) -> Raised {
 /// What one application gave: a value or an exception, and where the latter
 /// was raised.
 struct Outcome {
+    /// Position of the element in the input.
     index: usize,
+    /// The code the result needs.
     graph: Graph,
+    /// The result, or what was raised and where.
     result: Result<Packed, (Packed, Option<Span>)>,
 }
 

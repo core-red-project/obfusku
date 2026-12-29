@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// `--quiet` silences warnings; errors and program output are unaffected.
 static QUIET: AtomicBool = AtomicBool::new(false);
 
+/// Silences everything but errors.
 pub(super) fn set_quiet(is_quiet: bool) {
     QUIET.store(is_quiet, Ordering::Relaxed);
 }

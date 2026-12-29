@@ -50,6 +50,7 @@ impl Printer {
         self.separated(types, ", ", Printer::type_ref);
     }
 
+    /// A type, inside parentheses if asked.
     fn type_group_if(&mut self, should_group: bool, ty: &TypeRef) {
         if should_group {
             self.parenthesized(|p| p.type_ref(ty));

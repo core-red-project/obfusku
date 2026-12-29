@@ -28,12 +28,17 @@ const MAX_NATIVE_NESTING: usize = if cfg!(debug_assertions) {
     20_000
 };
 
+/// One function activation.
 pub(super) struct Frame {
+    /// The function running.
     pub(super) proto: Rc<Proto>,
+    /// The next instruction.
     pub(super) pc: usize,
     /// Where register 0 is in the value stack.
     pub(super) base: usize,
+    /// The closure's captured values.
     pub(super) captured: Rc<[Value]>,
+    /// The recursive group it belongs to.
     group: Option<Rc<Group>>,
     /// Where the caller wants the result.
     dst: usize,
@@ -44,17 +49,26 @@ pub(super) struct Frame {
     pub(super) call_site: Option<Span>,
 }
 
+/// A `☊` in effect.
 struct Handler {
+    /// Frames below the one that installed it.
     depth: usize,
+    /// Register that receives the exception.
     slot: Reg,
+    /// Where the handler starts.
     to: u32,
 }
 
+/// The virtual machine of one thread.
 #[derive(Default)]
 pub(super) struct Vm {
+    /// Registers of every frame, contiguous.
     pub(super) stack: Vec<Value>,
+    /// Frames waiting for a call to return.
     pub(super) callers: Vec<Frame>,
+    /// Handlers in effect, innermost last.
     handlers: Vec<Handler>,
+    /// Deepest call nesting allowed.
     limit: usize,
     /// Frames of the loops around the native that started this one.
     outer: usize,
@@ -64,6 +78,7 @@ thread_local! {
     static POOL: RefCell<Vec<Vm>> = const { RefCell::new(Vec::new()) };
 }
 
+/// Runs `f` on this thread's machine.
 fn with_vm(f: impl FnOnce(&mut Vm) -> EvalResult) -> EvalResult {
     let mut vm = POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default();
     vm.limit = context::limit();
@@ -94,6 +109,7 @@ fn frames_of(f: &Frame) -> impl Iterator<Item = TraceFrame> {
         .chain(own)
 }
 
+/// The first frame of a function.
 fn entry(proto: Rc<Proto>, captured: Rc<[Value]>, group: Option<Rc<Group>>) -> Frame {
     Frame {
         proto,
@@ -133,6 +149,7 @@ fn enter(c: &ClosureData, args: impl IntoIterator<Item = Value>) -> EvalResult {
     })
 }
 
+/// A closure given fewer arguments than it takes.
 fn partial(c: &ClosureData, more: &[Value]) -> Value {
     let mut args = Vec::with_capacity(c.args.len() + more.len());
     args.extend_from_slice(&c.args);
@@ -145,6 +162,7 @@ fn partial(c: &ClosureData, more: &[Value]) -> Value {
     }))
 }
 
+/// A host function given fewer arguments than it takes.
 fn partial_native(n: &NativeFn, more: &[Value]) -> Value {
     let mut args = n.args.clone();
     args.extend_from_slice(more);
@@ -156,6 +174,7 @@ fn partial_native(n: &NativeFn, more: &[Value]) -> Value {
     }))
 }
 
+/// `☇∄`: a call of something that is not a function.
 fn not_a_function(value: &Value, span: Span) -> Raised {
     let message = format!("attempted to call a non-function value: {value:?}");
     Raised(err_value(span, message))
@@ -216,6 +235,7 @@ macro_rules! int_op {
     }};
 }
 
+/// Whether a relational operator holds.
 fn holds(cmp: Cmp, a: &Value, b: &Value, span: Span) -> Result<bool, Raised> {
     if let (Value::Int(a), Value::Int(b)) = (a, b) {
         return Ok(holds_int(cmp, *a, *b));
@@ -231,6 +251,7 @@ fn holds(cmp: Cmp, a: &Value, b: &Value, span: Span) -> Result<bool, Raised> {
     eval_binop(op, a.clone(), b.clone(), span).map(|v| matches!(v, Value::Bool(true)))
 }
 
+/// [`holds`] for two integers.
 fn holds_int(cmp: Cmp, a: i64, b: i64) -> bool {
     match cmp {
         Cmp::Eq => a == b,
@@ -242,6 +263,7 @@ fn holds_int(cmp: Cmp, a: i64, b: i64) -> bool {
     }
 }
 
+/// The value a closure captures from `source`.
 fn read(source: Source, stack: &[Value], f: &Frame) -> Value {
     match source {
         Source::Local(slot) => stack[f.base + slot as usize].clone(),
@@ -263,6 +285,7 @@ fn member(group: &Rc<Group>, i: usize) -> Value {
     }))
 }
 
+/// Calls a host function with all its arguments.
 fn call_native(f: &NativeFn, args: &mut [Value], depth: usize, span: Span) -> EvalResult {
     let inside = depth + NATIVE_DEPTH_COST;
     let before = context::outer();
@@ -276,6 +299,7 @@ fn call_native(f: &NativeFn, args: &mut [Value], depth: usize, span: Span) -> Ev
 }
 
 impl Vm {
+    /// Runs instructions until `f` returns or raises.
     fn execute(&mut self, mut f: Frame) -> EvalResult {
         loop {
             let ran = if watch::is_watching() {
@@ -328,6 +352,7 @@ impl Vm {
         Ok(())
     }
 
+    /// Grows the register stack to at least `len`.
     #[inline(always)]
     #[allow(clippy::inline_always)]
     fn reserve(&mut self, len: usize) {

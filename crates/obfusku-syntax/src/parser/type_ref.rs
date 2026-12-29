@@ -41,6 +41,7 @@ impl Parser<'_> {
         Ok(ty)
     }
 
+    /// A type with no `▷` or `→`.
     fn parse_type_primary(&mut self) -> PResult<TypeRef> {
         let span = self.peek_span();
         let base = match self.peek() {

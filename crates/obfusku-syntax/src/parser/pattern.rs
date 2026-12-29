@@ -6,10 +6,12 @@ use crate::lexer::TokenKind;
 use obfusku_diagnostics::Span;
 
 impl Parser<'_> {
+    /// A pattern, within the nesting limit.
     pub(super) fn parse_pattern(&mut self) -> PResult<Pattern> {
         self.nested(Self::parse_pattern_unguarded)
     }
 
+    /// [`Self::parse_pattern`] without the depth check.
     fn parse_pattern_unguarded(&mut self) -> PResult<Pattern> {
         let span = self.peek_span();
         match self.peek().clone() {

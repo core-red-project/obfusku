@@ -39,6 +39,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// The object behind a handle, or `☇∄` naming `op`.
 fn shared<'a, T: 'static>(op: &str, v: &'a Value) -> Result<&'a T, Raised> {
     match v {
         Value::Handle(handle) => handle.downcast_ref(),
@@ -47,14 +48,17 @@ fn shared<'a, T: 'static>(op: &str, v: &'a Value) -> Result<&'a T, Raised> {
     .ok_or_else(|| invalid(format!("'{op}' expects a connection or a port")))
 }
 
+/// The `☇("⌁⊶", …)` of a failed network operation.
 pub(super) fn net_fail(op: &str, error: impl std::fmt::Display) -> Raised {
     Raised(failure("⌁⊶", &format!("{op}: {error}")))
 }
 
+/// The error for a closed connection or port.
 fn not_open(op: &str) -> Raised {
     net_fail(op, "it is closed")
 }
 
+/// Runs `f` on an open connection.
 fn with_connection<T>(
     op: &str,
     handle: &Value,
@@ -66,15 +70,18 @@ fn with_connection<T>(
     }
 }
 
+/// Closes a shared object for every holder.
 fn close<T: 'static>(op: &str, handle: &Value) -> Result<Value, Raised> {
     let closed = lock(shared::<Mutex<Option<T>>>(op, handle)?).take();
     closed.map(|_| Value::Unit).ok_or_else(|| not_open(op))
 }
 
+/// Wraps a stream as a connection value.
 fn connection_value(stream: Box<dyn Duplex>) -> Value {
     Value::handle(Connection::new(Some(stream)))
 }
 
+/// `v` as a port number.
 fn port(op: &str, v: &Value) -> Result<u16, Raised> {
     let n = int_arg(op, v)?;
     u16::try_from(n).map_err(|_| invalid(format!("'{op}' expects a port, found {n}")))
@@ -95,6 +102,7 @@ fn dial(host: &str, port: u16) -> io::Result<TcpStream> {
     Err(last)
 }
 
+/// Applies the time limit to each read and write.
 fn patient(stream: &TcpStream) -> io::Result<()> {
     stream.set_read_timeout(Some(PATIENCE))?;
     stream.set_write_timeout(Some(PATIENCE))
@@ -128,6 +136,7 @@ pub(super) fn open(host: &str, port: u16, secure: bool) -> Result<Box<dyn Duplex
     Ok(Box::new(StreamOwned::new(session, socket)))
 }
 
+/// Opens a TCP or TLS connection.
 fn connect(op: &str, a: &[Value], secure: bool) -> Result<Value, Raised> {
     let host = str_arg(op, &a[0])?;
     let stream = open(host, port(op, &a[1])?, secure).map_err(|e| net_fail(op, e))?;

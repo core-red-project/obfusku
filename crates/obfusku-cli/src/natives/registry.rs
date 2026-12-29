@@ -30,7 +30,9 @@ pub fn curried(name: &'static str, arity: u32, f: Impl) -> Value {
 /// constraints ⇒ ty`) and a curried value, ready to seed a prelude.
 #[derive(Default)]
 pub struct Registry {
+    /// The type of each native.
     types: Prelude,
+    /// The native itself.
     values: HashMap<String, Value>,
 }
 

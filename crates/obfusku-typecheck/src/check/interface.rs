@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 /// Prefixes of the prelude entries that carry declarations between modules.
 /// The space keeps them apart from every name source can write.
 const METHOD: &str = "⌬ ";
+/// Marks the binding name of an implementation.
 const IMPLEMENTS: &str = "⊨ ";
 
 /// The built-in types an interface may be implemented for, with how many
@@ -66,6 +67,7 @@ impl Checker {
 }
 
 impl Session {
+    /// Records an error.
     fn fail(&mut self, span: Span, message: String) {
         self.errors.push(Diagnostic::error(message, span));
     }
@@ -127,6 +129,7 @@ impl Session {
         self.checker.interfaces.insert(name.clone(), methods);
     }
 
+    /// Checks a `⊨` against its `⌬`.
     pub(super) fn check_implementation(&mut self, implementation: &Implementation) {
         let interface = &implementation.interface;
         let span = implementation.span;

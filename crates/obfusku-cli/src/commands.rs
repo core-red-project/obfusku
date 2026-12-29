@@ -23,6 +23,7 @@ mod test;
 use args::take_flag;
 use std::process::ExitCode;
 
+/// The help text.
 const USAGE: &str = "usage: obfusku <command> [args]\n\
      commands:\n  \
      run <file|project> [-- args]  run a program or Project directory\n  \
@@ -66,10 +67,12 @@ pub(crate) const COMMANDS: &[&str] = &[
 pub(crate) const GLOBAL_FLAGS: &[&str] =
     &["-h", "--help", "-V", "--version", "-q", "--quiet", "--json"];
 
+/// Prints the help.
 fn print_usage() {
     eprintln!("{USAGE}");
 }
 
+/// Prints the version.
 fn print_version() {
     println!("obfusku {}", env!("CARGO_PKG_VERSION"));
 }

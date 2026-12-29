@@ -16,6 +16,7 @@ use obfusku_diagnostics::Span;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+/// A Core lambda.
 fn lambda(param: String, body: core::Expr, span: Span) -> core::Expr {
     core::Expr::Lambda {
         param,
@@ -25,6 +26,7 @@ fn lambda(param: String, body: core::Expr, span: Span) -> core::Expr {
     }
 }
 
+/// A Core application.
 fn apply(func: core::Expr, arg: core::Expr, span: Span) -> core::Expr {
     core::Expr::Apply {
         func: Box::new(func),
@@ -33,6 +35,7 @@ fn apply(func: core::Expr, arg: core::Expr, span: Span) -> core::Expr {
     }
 }
 
+/// The arm for one boolean.
 fn bool_arm(is_true: bool, result: core::Expr, span: Span) -> core::MatchArm {
     core::MatchArm {
         pattern: core::Pattern::Lit(Literal::Bool(is_true), span),
@@ -63,6 +66,7 @@ fn lower_binop(op: BinOp) -> core::BinOp {
     }
 }
 
+/// The Core unary operator.
 fn lower_unop(op: UnOp) -> core::UnOp {
     match op {
         UnOp::Not => core::UnOp::Not,
@@ -71,6 +75,7 @@ fn lower_unop(op: UnOp) -> core::UnOp {
 }
 
 impl Lowerer {
+    /// Lowers one expression; `pipe_ref` is what `◈` names.
     pub(super) fn lower_expr(
         &mut self,
         expr: &Expression,
@@ -215,6 +220,7 @@ impl Lowerer {
         }
     }
 
+    /// Lowers `⚙︎`.
     fn lower_rebind(
         &mut self,
         name: &str,
@@ -337,6 +343,7 @@ impl Lowerer {
         })
     }
 
+    /// Lowers a call, turning holes into lambdas.
     fn lower_application(
         &mut self,
         callable: &Expression,
@@ -391,6 +398,7 @@ impl Lowerer {
         }
     }
 
+    /// Lowers a `⟡`.
     fn lower_match(
         &mut self,
         scrutinee: &Expression,

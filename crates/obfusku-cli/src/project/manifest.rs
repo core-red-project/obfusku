@@ -448,6 +448,7 @@ fn valid_repo_slug(v: &str) -> bool {
     })
 }
 
+/// Reads the program list of `run`.
 fn program_list(path: &Path, v: &Value) -> Result<Arc<[String]>, Diagnostic> {
     let names = v.as_array().and_then(|items| {
         items

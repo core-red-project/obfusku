@@ -58,6 +58,7 @@ impl ModuleSource<'_> {
         }
     }
 
+    /// Reads a module's text.
     pub(crate) fn read(self, path: &Path) -> std::io::Result<String> {
         match self {
             ModuleSource::Disk => std::fs::read_to_string(path),
@@ -68,6 +69,7 @@ impl ModuleSource<'_> {
         }
     }
 
+    /// The path with links resolved, to compare modules by.
     fn canonical(self, path: &Path) -> std::io::Result<PathBuf> {
         match self {
             ModuleSource::Disk => path.canonicalize(),
@@ -132,6 +134,7 @@ fn error_at(span: Span, message: String) -> Diagnostic {
     Diagnostic::error(message, span)
 }
 
+/// A module that cannot be read.
 fn io_error(path: &Path, e: &std::io::Error) -> Diagnostic {
     host_error(format!(
         "could not read imported module '{}': {e}",
@@ -139,6 +142,7 @@ fn io_error(path: &Path, e: &std::io::Error) -> Diagnostic {
     ))
 }
 
+/// A module that imports itself.
 fn circular_import_error(path: &Path) -> Diagnostic {
     host_error(format!(
         "circular import detected: '{}' is already being resolved",
@@ -146,6 +150,7 @@ fn circular_import_error(path: &Path) -> Diagnostic {
     ))
 }
 
+/// No module of that name.
 fn not_found_error(name: &str, span: Span) -> Diagnostic {
     error_at(
         span,
@@ -156,6 +161,7 @@ fn not_found_error(name: &str, span: Span) -> Diagnostic {
     )
 }
 
+/// Several modules of that name.
 fn ambiguous_error(name: &str, matches: &[PathBuf], span: Span) -> Diagnostic {
     let listed: Vec<String> = matches.iter().map(|p| p.display().to_string()).collect();
     error_at(
@@ -168,6 +174,7 @@ fn ambiguous_error(name: &str, matches: &[PathBuf], span: Span) -> Diagnostic {
     )
 }
 
+/// Two imports bringing the same name.
 fn collision_error(name: &str, span: Span) -> Diagnostic {
     error_at(
         span,

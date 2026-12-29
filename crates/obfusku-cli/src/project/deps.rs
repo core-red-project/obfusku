@@ -21,6 +21,7 @@ pub(crate) const AUXILIARY_DIRS: [&str; 3] = ["tests", "examples", "benches"];
 /// Each package root and the roots of its direct dependencies.
 #[derive(Debug, Clone, Default)]
 pub struct Packages {
+    /// What each package depends on.
     deps_of: HashMap<PathBuf, Vec<PathBuf>>,
 }
 
@@ -98,8 +99,11 @@ fn package_dir(url: &str, rev: &str) -> PathBuf {
 /// One pinned git dependency, as recorded in `obfusku.lock`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct LockEntry {
+    /// Where the repository is.
     source: String,
+    /// The tag, branch or revision asked for.
     reference: String,
+    /// The commit it resolved to.
     rev: String,
 }
 
@@ -271,24 +275,31 @@ fn materialize(url: &str, rev: &str) -> Result<PathBuf, String> {
 /// Walks the dependency graph from the root manifest, resolving each git
 /// dependency through the lock (offline) or the network (`fetch`).
 struct Walker<'a> {
+    /// Entries of the current lock file.
     lock: &'a [LockEntry],
     /// `Some` when fetching; `None` offline.
     fetch: Option<FetchState>,
+    /// What each package depends on.
     deps_of: HashMap<PathBuf, Vec<PathBuf>>,
+    /// Packages already walked.
     visited: HashSet<PathBuf>,
 }
 
 /// State that exists only while fetching; its absence is what makes
 /// `run`/`check` offline by construction.
 struct FetchState {
+    /// Whether to resolve references again.
     should_update: bool,
+    /// Commits already resolved in this run.
     pinned: BTreeMap<(String, String), String>,
+    /// Lines to tell the user.
     report: Vec<String>,
 }
 
 /// Offline, an unlocked or uncached dependency is an error that points at
 /// `obfusku fetch`; online, the lock wins unless `--update` asks to re-resolve.
 impl Walker<'_> {
+    /// The checkout of a git dependency at its locked commit.
     fn git_root(
         &mut self,
         name: &str,

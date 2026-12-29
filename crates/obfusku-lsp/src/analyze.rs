@@ -24,6 +24,7 @@ pub(crate) fn diagnostics_for(path: &Path, source: &str) -> Vec<LspDiagnostic> {
     .unwrap_or_else(|_| vec![internal_error()])
 }
 
+/// What is published when the checker panics.
 fn internal_error() -> LspDiagnostic {
     LspDiagnostic {
         message: "internal error: the checker panicked on this file; please report it".to_string(),

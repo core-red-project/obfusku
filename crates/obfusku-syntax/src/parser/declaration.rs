@@ -75,6 +75,7 @@ impl Parser<'_> {
         }))
     }
 
+    /// One top-level declaration.
     fn parse_declaration(&mut self) -> PResult<Declaration> {
         // §8.2: a declaration-position `λ` is always a FunctionDeclaration.
         if matches!(self.peek(), TokenKind::Lambda) {
@@ -132,6 +133,7 @@ impl Parser<'_> {
         }))
     }
 
+    /// A `⟲` import.
     fn parse_import_declaration(&mut self) -> PResult<Declaration> {
         let start = self.advance().span; // consume '⟲'
         let (module_name, name_span) = self.ident("a module name after '⟲'")?;

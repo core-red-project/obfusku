@@ -8,6 +8,8 @@
 //! sources appended; it takes over the whole command line, so none of the
 //! subcommands below are reachable from it.
 
+#![cfg_attr(not(test), warn(clippy::missing_docs_in_private_items))]
+
 mod commands;
 
 use obfusku_cli::project::bundle;
@@ -18,6 +20,7 @@ use std::process::ExitCode;
 /// a language feature (programs loop by recursing), so the OS-default main
 /// thread stack would turn it into a segfault.
 const STACK_BYTES: usize = 1 << 30;
+/// Deepest call nesting; lower in debug builds, whose frames are bigger.
 const RECURSION_LIMIT: usize = if cfg!(debug_assertions) {
     100_000
 } else {
@@ -37,6 +40,7 @@ fn main() -> ExitCode {
     }
 }
 
+/// Runs the command on the big stack.
 fn run() -> ExitCode {
     if let Some(bundle) = bundle::embedded() {
         let program_args: Vec<String> = std::env::args().skip(1).collect();
@@ -69,5 +73,6 @@ mod tests {
 }
 
 // The evaluator allocates on almost every step; the system allocator costs ~1.5×.
+/// Faster than the system allocator on the many small values a program makes.
 #[global_allocator]
 static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;

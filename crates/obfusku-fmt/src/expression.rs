@@ -135,6 +135,7 @@ impl Printer {
         }
     }
 
+    /// Runs `inner`, inside parentheses if asked.
     fn parenthesized_if(&mut self, should_parenthesize: bool, inner: impl FnOnce(&mut Self)) {
         if should_parenthesize {
             self.parenthesized(inner);
@@ -143,6 +144,7 @@ impl Printer {
         }
     }
 
+    /// A `λ`.
     fn lambda(&mut self, params: &[Parameter], body: &Expression) {
         self.push(LAMBDA);
         self.parenthesized(|p| p.separated(params, ", ", Printer::parameter));
@@ -150,6 +152,7 @@ impl Printer {
         self.expression(body, Prec::BOTTOM);
     }
 
+    /// A lambda parameter.
     fn parameter(&mut self, parameter: &Parameter) {
         self.push_str(&parameter.name);
         if let Some(ty) = &parameter.ty {
@@ -158,6 +161,7 @@ impl Printer {
         }
     }
 
+    /// A call.
     fn application(&mut self, callable: &Expression, args: &[Argument]) {
         // A tuple is its arguments alone.
         if !matches!(callable, Expression::Reference(tag, _) if tag.starts_with('(')) {
@@ -171,6 +175,7 @@ impl Printer {
         });
     }
 
+    /// A pipe.
     fn pipe(&mut self, subject: &Expression, stage: &Stage) {
         self.operand(subject, Prec::ATOM);
         self.spaced(PIPE);
@@ -239,6 +244,7 @@ impl Printer {
         }
     }
 
+    /// The braces of a loop.
     fn loop_body(&mut self, body: &[Statement]) {
         self.push_str("{\n");
         let at = self.depth();
@@ -319,6 +325,7 @@ impl Printer {
         self.push(')');
     }
 
+    /// A binary operation.
     fn binary(&mut self, op: BinOp, lhs: &Expression, rhs: &Expression) {
         let (left_min, right_min) = operand_minimums(op);
         self.operand(lhs, left_min);
@@ -326,6 +333,7 @@ impl Printer {
         self.operand(rhs, right_min);
     }
 
+    /// A unary operation.
     fn unary(&mut self, op: UnOp, operand: &Expression) {
         self.push_str(glyph::unary(op));
         self.operand(operand, Prec::UNARY);

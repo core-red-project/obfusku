@@ -1,6 +1,10 @@
+// A linked list: empty, or a head and the rest.
 ⊘ t ≔ { ⊘ ⟢ ⁝(t, ⊘ ▷ t) }
+// A value that may be absent.
 ⦰ t ≔ { ⦰ ⟢ ⧫(t) }
+// Success with a value, or an expected failure with its reason.
 ✓ t e ≔ { ✓(t) ⟢ ✗(e) }
+// A command-line argument as `⚑` reads it: a flag with an optional value, or a word.
 ⌑ ≔ { ➤(⌘, ⦰ ▷ ⌘) ⟢ ◇(⌘) }
 
 ❧

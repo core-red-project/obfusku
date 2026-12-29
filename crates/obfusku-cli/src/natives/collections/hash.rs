@@ -16,6 +16,7 @@ fn hash_arg(op: &str, v: &Value) -> Result<HMap, Raised> {
     }
 }
 
+/// Registers the `⧈` verbs.
 pub(super) fn add(r: &mut Registry) {
     let (k, v) = (var(0), var(1));
     let map = hash_of(k.clone(), v.clone());

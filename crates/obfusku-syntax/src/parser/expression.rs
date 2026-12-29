@@ -141,6 +141,7 @@ impl Parser<'_> {
         }
     }
 
+    /// The arguments of a call of `callable`.
     fn parse_call(&mut self, callable: Expression) -> PResult<Expression> {
         self.advance(); // consume '('
         if matches!(self.peek(), TokenKind::RParen) {
@@ -199,6 +200,7 @@ impl Parser<'_> {
         }
     }
 
+    /// `array[index]`.
     fn parse_index(&mut self, array: Expression) -> PResult<Expression> {
         self.advance(); // consume '['
         let index = self.parse_expression()?;
@@ -264,6 +266,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Wraps an expression, then takes any field access or update after it.
     fn atom(&mut self, expression: Expression) -> Expression {
         self.advance();
         expression

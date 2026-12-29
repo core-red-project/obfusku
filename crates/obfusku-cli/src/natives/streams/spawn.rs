@@ -33,6 +33,7 @@ fn finish(program: &str, args: &[String], input: &[u8]) -> io::Result<Output> {
     })
 }
 
+/// Runs a program, if `allowed` permits it.
 fn run(allowed: Option<&[String]>, a: &[Value]) -> Result<Value, Raised> {
     let program = str_arg("⌁⇅⏵", &a[0])?;
     if allowed.is_some_and(|names| !names.iter().any(|n| n == program)) {

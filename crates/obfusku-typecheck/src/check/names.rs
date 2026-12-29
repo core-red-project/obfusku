@@ -100,6 +100,7 @@ fn record<'a>(
     }
 }
 
+/// `Err` with every error, if there is any.
 fn into_result(errors: Vec<Diagnostic>) -> Result<(), Vec<Diagnostic>> {
     if errors.is_empty() {
         Ok(())

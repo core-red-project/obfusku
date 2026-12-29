@@ -26,6 +26,7 @@ impl Lexer<'_> {
         }
     }
 
+    /// A number literal.
     pub(super) fn scan_number(&mut self, start: usize) -> Result<Token, Diagnostic> {
         let mut end = start;
         // `0x`/`0b`/`0o` integers (`CONCRETE_SYMBOLIC_GRAMMAR.md` §5).

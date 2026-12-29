@@ -15,6 +15,7 @@ use std::collections::HashMap;
 /// re-exporting them would make each importer collide with its own copy.
 pub(crate) const BUILTIN_EXPORTS: [&str; 5] = ["☇÷", "☇⟡", "☇∄", "☇", "☇⟁"];
 
+/// Whether a type is one of the language's own.
 fn is_builtin(name: &str) -> bool {
     BUILTIN_EXPORTS.contains(&name)
 }

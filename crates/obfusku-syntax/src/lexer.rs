@@ -98,15 +98,20 @@ fn first_non_nfc_offset(source: &str) -> Option<usize> {
 
 /// Scanner state, shared by the `impl` blocks in the submodules.
 struct Lexer<'a> {
+    /// The text.
     source: &'a str,
+    /// Which file it is.
     source_id: SourceId,
+    /// The characters left, with their byte offsets.
     chars: Peekable<CharIndices<'a>>,
+    /// Length of the text in bytes.
     len: usize,
     /// Byte ranges of every comment skipped, in source order.
     comments: Vec<(usize, usize)>,
 }
 
 impl<'a> Lexer<'a> {
+    /// A scanner at the start of `source`.
     fn new(source: &'a str, source_id: SourceId) -> Self {
         Self {
             source,
@@ -117,10 +122,12 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// The span `start..end` in this file.
     fn span(&self, start: usize, end: usize) -> Span {
         Span::new(self.source_id, start as u32, end as u32)
     }
 
+    /// An error at `at`.
     fn error(&self, at: usize, message: impl Into<String>) -> Diagnostic {
         Diagnostic::error(message, self.span(at, at))
     }

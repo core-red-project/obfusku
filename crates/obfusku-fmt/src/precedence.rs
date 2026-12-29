@@ -16,12 +16,19 @@ impl Prec {
     /// bracketed element, an argument): nothing follows that could be
     /// misparsed, so nothing needs protecting.
     pub(crate) const BOTTOM: Prec = Prec(0);
+    /// `∨`.
     const OR: Prec = Prec(1);
+    /// `⊻`.
     const XOR: Prec = Prec(2);
+    /// `∧`.
     const AND: Prec = Prec(3);
+    /// `≡` `≠`.
     const EQUALITY: Prec = Prec(4);
+    /// `<` `>` `≤` `≥`.
     const COMPARISON: Prec = Prec(5);
+    /// `✚` `☠︎`.
     const ADDITIVE: Prec = Prec(6);
+    /// `✱` `÷` `⌗`.
     const MULTIPLICATIVE: Prec = Prec(7);
     /// Prefix `¬` and `−`.
     pub(crate) const UNARY: Prec = Prec(8);

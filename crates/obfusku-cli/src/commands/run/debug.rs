@@ -10,6 +10,7 @@ use std::io::{BufRead, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
+/// The debugger's commands.
 const HELP: &str = "b N / d N  set or remove a breakpoint on line N
 c          continue
 s / n / o  step into, over, out
@@ -21,19 +22,26 @@ q          stop the program";
 /// The file stepping stops in: the entry one.
 const ENTRY: SourceId = SourceId(0);
 
+/// How far to run before stopping again.
 #[derive(Clone, Copy)]
 enum Until {
+    /// The next breakpoint.
     Breakpoint,
     /// A new line no deeper than this.
     Line(usize),
 }
 
+/// State of one `debug` session.
 struct Debugger {
+    /// The program's texts.
     sources: SourceMap,
+    /// Lines to stop at.
     breakpoints: BTreeSet<u32>,
+    /// What the last command asked for.
     until: Until,
     /// The line last run at each depth, so returning to one is not arriving.
     lines: Vec<u32>,
+    /// The last command, repeated by an empty line.
     last: String,
 }
 
@@ -65,6 +73,7 @@ impl Watcher for Debugger {
 }
 
 impl Debugger {
+    /// Prints where execution is.
     fn show_line(&self, function: &str, line: u32) {
         let text = self.sources.line_text(ENTRY, line).unwrap_or("").trim();
         eprintln!("{function}, line {line}: {text}");
@@ -105,6 +114,7 @@ impl Debugger {
         }
     }
 
+    /// Carries out a command that inspects the stopped program.
     fn answer(&mut self, spot: &Spot<'_>, verb: &str, argument: &str) {
         match (verb, argument.parse::<u32>()) {
             ("b", Ok(line)) => {

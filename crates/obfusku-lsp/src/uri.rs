@@ -13,6 +13,7 @@ pub(crate) fn to_path(uri: &Uri) -> Option<PathBuf> {
     path_from_file_uri(uri.as_str())
 }
 
+/// The path of a `file://` URI.
 fn path_from_file_uri(uri: &str) -> Option<PathBuf> {
     let rest = uri.strip_prefix("file://")?;
     let decoded = percent_encoding::percent_decode_str(rest)

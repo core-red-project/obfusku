@@ -57,6 +57,7 @@ pub(crate) fn end_trace() {
     IS_RECORDING.with(|r| r.set(false));
 }
 
+/// The deepest call nesting allowed on this thread.
 pub(crate) fn limit() -> usize {
     LIMIT.with(Cell::get)
 }
@@ -67,10 +68,12 @@ pub(crate) fn outer() -> (usize, usize) {
     OUTER.with(Cell::get)
 }
 
+/// Sets what a nested machine inherits from the one that started it.
 pub(crate) fn set_outer(value: (usize, usize)) {
     OUTER.with(|o| o.set(value));
 }
 
+/// Records where the latest exception was raised.
 pub(crate) fn mark_raise(span: Span) {
     RAISE_SPAN.with(|s| s.set(Some(span)));
 }

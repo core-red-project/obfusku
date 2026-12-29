@@ -37,6 +37,7 @@
 //! | `printer` | the output buffer, indentation depth and list helpers |
 
 #![warn(missing_docs)]
+#![cfg_attr(not(test), warn(clippy::missing_docs_in_private_items))]
 
 mod comments;
 mod declaration;

@@ -19,6 +19,8 @@
 //! | `convert` | Obfusku diagnostics to LSP diagnostics, byte to UTF-16 positions |
 //! | `uri` | `file://` URIs to filesystem paths |
 
+#![cfg_attr(not(test), warn(clippy::missing_docs_in_private_items))]
+
 mod analyze;
 mod convert;
 mod documents;

@@ -36,12 +36,15 @@ struct Function {
     binders: Vec<String>,
     /// The names of the recursive group this function belongs to.
     siblings: Rc<[String]>,
+    /// Outer values this function uses.
     captures: Vec<Capture>,
     /// The most binders in scope at once.
     slots: usize,
 }
 
+/// One captured name.
 struct Capture {
+    /// The name.
     name: String,
     /// Where the enclosing function has it.
     from: Source,
@@ -91,11 +94,13 @@ impl<'a> Compiler<'a> {
         Some(Source::Captured(captures.len() as u32 - 1))
     }
 
+    /// The function being compiled.
     fn current(&mut self) -> &mut Function {
         let last = self.functions.len() - 1;
         &mut self.functions[last]
     }
 
+    /// Registers used so far by the current function.
     pub(super) fn binder_count(&mut self) -> usize {
         self.current().binders.len()
     }
@@ -376,6 +381,7 @@ impl<'a> Compiler<'a> {
         })
     }
 
+    /// Compiles one match arm.
     fn arm(&mut self, arm: &MatchArm) -> Arm {
         let names: Vec<String> = arm
             .pattern
@@ -396,6 +402,7 @@ impl<'a> Compiler<'a> {
     }
 }
 
+/// Shares names with the compiled tree.
 fn names_of(names: &[String]) -> Box<[Rc<str>]> {
     names.iter().map(|n| Rc::from(n.as_str())).collect()
 }
@@ -431,6 +438,7 @@ fn lambda_chain(e: &Expr) -> (Vec<String>, &Expr) {
     (params, body)
 }
 
+/// Lowers a Core pattern.
 fn lower_pattern(p: &Pattern) -> Pat {
     match p {
         Pattern::Wildcard(_) => Pat::Wild,

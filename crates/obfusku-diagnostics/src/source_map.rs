@@ -43,6 +43,7 @@ impl fmt::Display for LineCol {
 /// Passing a [`SourceId`] from a *different* map is a caller bug and panics.
 #[derive(Debug, Default, Clone)]
 pub struct SourceMap {
+    /// The text of each file, indexed by [`SourceId`].
     files: Vec<String>,
     /// Per file, the byte offset of each line's first byte; `line_starts[i][0]`
     /// is always `0`, and a trailing newline yields a final empty line.

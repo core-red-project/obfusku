@@ -23,8 +23,11 @@ use std::collections::{HashMap, HashSet};
 pub struct ReplSession {
     /// Every line ever submitted, accepted or not, so any span renders.
     source_map: SourceMap,
+    /// Types in scope from earlier lines.
     type_prelude: Prelude,
+    /// Values in scope from earlier lines.
     value_prelude: HashMap<String, Value>,
+    /// Types declared so far.
     type_decls: Vec<TypeDecl>,
     /// Names a previous `submit` declared `≔˚`. Threaded into the next
     /// desugaring so a later line that reads or rebinds one lowers to

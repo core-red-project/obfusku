@@ -13,8 +13,11 @@ use std::collections::{HashMap, HashSet};
 /// The module being built.
 #[derive(Default)]
 struct Output {
+    /// Types declared.
     type_decls: Vec<core::TypeDecl>,
+    /// Bindings, in order.
     bindings: Vec<BindingGroup>,
+    /// Errors found, all reported together.
     errors: Vec<Diagnostic>,
     /// The `LetRec` group being collected: one maximal run of adjacent
     /// function declarations (§8.2), decided purely from declaration kind.
@@ -47,6 +50,7 @@ impl Output {
     }
 }
 
+/// Lowers every declaration of a module.
 pub(super) fn lower_module(
     surface: &surface::Module,
     ambient_mut_names: &HashSet<String>,
@@ -102,6 +106,7 @@ pub(super) fn lower_module(
     }
 }
 
+/// Lowers `⌬` to its methods.
 fn lower_interface(out: &mut Output, decl: &surface::InterfaceDeclaration) {
     out.bindings.push(BindingGroup::Interface(core::Interface {
         name: decl.name.clone(),
@@ -181,6 +186,7 @@ fn lower_type_declaration(
     }
 }
 
+/// Lowers a top-level value.
 fn lower_value_declaration(lowerer: &mut Lowerer, out: &mut Output, decl: &ValueDeclaration) {
     let Some(value) = out.keep(lowerer.lower_binding_value(decl, None)) else {
         return;

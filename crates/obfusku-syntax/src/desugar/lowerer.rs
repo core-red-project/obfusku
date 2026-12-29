@@ -45,6 +45,7 @@ pub(super) fn both<A, B>(a: Lowered<A>, b: Lowered<B>) -> Lowered<(A, B)> {
 
 /// What lowering carries from declaration to declaration.
 pub(super) struct Lowerer {
+    /// Counter behind generated names.
     fresh_counter: u32,
     /// Names mutable so far. Module-level bindings are sequential (§11): a
     /// later binding sees earlier ones, never the reverse.
@@ -56,6 +57,7 @@ pub(super) struct Lowerer {
 }
 
 impl Lowerer {
+    /// A lowerer that treats `mut_names` as already mutable.
     pub(super) fn new(
         mut_names: HashSet<String>,
         record_fields: HashMap<String, Vec<String>>,
@@ -80,6 +82,7 @@ impl Lowerer {
         self.numbered("$tv")
     }
 
+    /// A name no source program can write.
     fn numbered(&mut self, prefix: &str) -> String {
         let name = format!("{prefix}{}", self.fresh_counter);
         self.fresh_counter += 1;
@@ -111,6 +114,7 @@ impl Lowerer {
         out
     }
 
+    /// Records whether `name` reads as a cell.
     fn set_mutable(&mut self, name: &str, is_mutable: bool) {
         if is_mutable {
             self.mut_names.insert(name.to_string());

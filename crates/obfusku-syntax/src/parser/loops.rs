@@ -26,6 +26,7 @@ impl Parser<'_> {
         })
     }
 
+    /// A `↻` or `∀` loop.
     fn parse_loop(&mut self) -> PResult<Loop> {
         let start = self.peek_span();
         if self.eat(&TokenKind::ForEach) {
@@ -61,6 +62,7 @@ impl Parser<'_> {
         }
     }
 
+    /// The statements between braces.
     fn parse_body(&mut self) -> PResult<(Vec<Statement>, obfusku_diagnostics::Span)> {
         self.expect(&TokenKind::LBrace, "'{'")?;
         let mut body = vec![self.nested(Self::parse_statement)?];
@@ -72,6 +74,7 @@ impl Parser<'_> {
         Ok((body, end))
     }
 
+    /// One statement of a loop body.
     fn parse_statement(&mut self) -> PResult<Statement> {
         if matches!(self.peek(), TokenKind::Loop | TokenKind::ForEach) {
             let looping = self.parse_loop()?;

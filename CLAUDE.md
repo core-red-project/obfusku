@@ -72,7 +72,7 @@ Git hooks: `just install` points `core.hooksPath` at `.githooks/` (pre-commit en
 - **Language Standard**: Rust 2024 edition (`rust-version = "1.101"`), pinned in `rust-toolchain.toml`.
 - **Code Style**: Format with `rustfmt` (`rustfmt.toml`). Maximum line width is 100 characters.
 - **Linting**: Workspace-level `#![deny(warnings)]` via Clippy (`all` and `pedantic` warned). Allowances in `Cargo.toml` (`too_many_lines`, `float_cmp`, `match_same_arms`) are intentional compiler/spec design choices.
-- **Module layout**: one module per file (`foo.rs` + `foo/`, no `mod.rs`), at most 10 files per folder. Every crate sets `#![warn(missing_docs)]`; docs explain the *why*. Unit tests live in-file; integration tests are `tests/<theme>/main.rs` with a `support.rs` and one file per theme, never one monolithic file.
+- **Module layout**: one module per file (`foo.rs` + `foo/`, no `mod.rs`), at most 10 files per folder. Every crate sets `#![warn(missing_docs)]` and, outside tests, `clippy::missing_docs_in_private_items`; docs explain the *why*. Unit tests live in-file; integration tests are `tests/<theme>/main.rs` with a `support.rs` and one file per theme, never one monolithic file.
 - **Error Handling**: Use `obfusku_diagnostics::Diagnostic` rather than panics or `unwrap()` in compiler and runtime pipeline stages.
 - **Commits**: Follow Conventional Commits strictly (`feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `test:`, `chore:`, `perf:`).
 - **Changelog**: All notable changes must be documented in [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]`.

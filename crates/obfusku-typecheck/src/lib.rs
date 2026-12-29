@@ -28,6 +28,7 @@
 //! at the end ([`Type::to_core`]).
 
 #![warn(missing_docs)]
+#![cfg_attr(not(test), warn(clippy::missing_docs_in_private_items))]
 
 mod adt;
 mod check;

@@ -21,6 +21,7 @@
 //! wrong).
 
 #![warn(missing_docs)]
+#![cfg_attr(not(test), warn(clippy::missing_docs_in_private_items))]
 
 pub mod natives;
 pub mod pipeline;

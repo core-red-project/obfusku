@@ -25,6 +25,7 @@
 //! than once per token.
 
 #![warn(missing_docs)]
+#![cfg_attr(not(test), warn(clippy::missing_docs_in_private_items))]
 
 mod diagnostic;
 mod source_map;

@@ -56,6 +56,7 @@ fn pipe_ref_and_hole_conflict(stage: &Expression) -> bool {
     has_ref && has_hole
 }
 
+/// Finds whether a pipe stage uses `◈` or a hole.
 fn scan(expr: &Expression, has_ref: &mut bool, has_hole: &mut bool) {
     match expr {
         Expression::PipeRef(_) => *has_ref = true,

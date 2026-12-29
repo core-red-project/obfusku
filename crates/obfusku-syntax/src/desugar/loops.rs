@@ -12,6 +12,7 @@ use std::rc::Rc;
 type Tail<'a> = dyn FnOnce(&mut Lowerer) -> Lowered<core::Expr> + 'a;
 
 impl Lowerer {
+    /// Lowers a loop followed by the rest of its chain.
     pub(super) fn lower_loop(
         &mut self,
         looping: &Loop,
@@ -26,6 +27,7 @@ impl Lowerer {
         Ok(bind("$done", lowered, rest, looping.span))
     }
 
+    /// The recursive function a loop stands for.
     fn lower_loop_alone(&mut self, looping: &Loop, pipe_ref: Option<&str>) -> Lowered<core::Expr> {
         let span = looping.span;
         let body = &looping.body;
@@ -79,6 +81,7 @@ impl Lowerer {
         }
     }
 
+    /// Lowers the statements of a body in front of `rest`.
     fn lower_statements<'a>(
         &mut self,
         statements: &'a [Statement],
@@ -107,18 +110,22 @@ impl Lowerer {
     }
 }
 
+/// A Core variable.
 fn var(name: &str, span: Span) -> core::Expr {
     core::Expr::Var(name.to_string(), span)
 }
 
+/// A Core integer.
 fn int(value: i64, span: Span) -> core::Expr {
     core::Expr::Lit(Literal::Int(value), span)
 }
 
+/// Core unit.
 fn unit(span: Span) -> core::Expr {
     core::Expr::Lit(Literal::Unit, span)
 }
 
+/// A Core call.
 fn call(func: core::Expr, arg: core::Expr, span: Span) -> core::Expr {
     core::Expr::Apply {
         func: Box::new(func),
@@ -127,6 +134,7 @@ fn call(func: core::Expr, arg: core::Expr, span: Span) -> core::Expr {
     }
 }
 
+/// A Core binary operation.
 fn binary(op: BinOp, lhs: core::Expr, rhs: core::Expr, span: Span) -> core::Expr {
     core::Expr::BinaryOp {
         op,
@@ -136,6 +144,7 @@ fn binary(op: BinOp, lhs: core::Expr, rhs: core::Expr, span: Span) -> core::Expr
     }
 }
 
+/// A Core `let`.
 fn bind(name: &str, value: core::Expr, body: core::Expr, span: Span) -> core::Expr {
     core::Expr::Let {
         name: name.to_string(),

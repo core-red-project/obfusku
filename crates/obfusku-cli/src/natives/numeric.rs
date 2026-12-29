@@ -56,8 +56,11 @@ fn real_to_int(r: f64) -> Result<i64, Raised> {
     Ok(truncated as i64)
 }
 
+/// A binary operation on integers.
 type IntOp = fn(i64, i64) -> i64;
+/// A unary function on reals.
 type RealFn = fn(f64) -> f64;
+/// A binary operation on reals.
 type RealOp = fn(f64, f64) -> f64;
 
 /// Exponentiation by squaring; every multiply is checked, so an overflow
@@ -102,11 +105,15 @@ fn real_arg(op: &str, v: &Value) -> Result<f64, Raised> {
 
 /// A number of any width, held exactly enough to convert from.
 enum Number {
+    /// Any integer width.
     Int(i128),
+    /// Either real width.
     Real(f64),
+    /// An exact decimal.
     Dec(Decimal),
 }
 
+/// `v` as a number, or `☇∄` naming `op`.
 fn number(op: &str, v: &Value) -> Result<Number, Raised> {
     Ok(match v {
         Value::Int(n) => Number::Int(i128::from(*n)),
@@ -141,6 +148,7 @@ fn to_i128(op: &str, v: &Value) -> Result<i128, Raised> {
     }
 }
 
+/// `v` converted to a real.
 fn to_f64(op: &str, v: &Value) -> Result<f64, Raised> {
     Ok(match number(op, v)? {
         Number::Int(n) => n as f64,
@@ -150,6 +158,7 @@ fn to_f64(op: &str, v: &Value) -> Result<f64, Raised> {
     })
 }
 
+/// `v` converted to an exact decimal.
 fn to_decimal(op: &str, v: &Value) -> Result<Decimal, Raised> {
     match number(op, v)? {
         Number::Int(n) => Decimal::try_from_i128_with_scale(n, 0).map_err(|_| integer_overflow()),

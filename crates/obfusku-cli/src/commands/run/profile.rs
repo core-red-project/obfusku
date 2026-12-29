@@ -13,23 +13,34 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+/// Time between samples.
 const INTERVAL: Duration = Duration::from_millis(1);
+/// Rows printed per table.
 const ROWS: usize = 15;
 
+/// What was measured about one function.
 #[derive(Default)]
 struct Function {
+    /// Its name.
     name: String,
+    /// Where it is written.
     at: Span,
+    /// Times it was entered.
     entries: u64,
+    /// Samples taken inside it.
     ticks: u64,
 }
 
+/// Everything measured in a run.
 #[derive(Default)]
 struct Samples {
     /// The function and place of the instruction that is running.
     running: (usize, Span),
+    /// Samples taken.
     seen: u64,
+    /// Samples per source line.
     places: HashMap<(SourceId, u32), (Span, u64)>,
+    /// Figures per function.
     functions: HashMap<usize, Function>,
     /// Keeps each function alive, so its address stays its own.
     held: Vec<Rc<obfusku_runtime::eval::Proto>>,
@@ -54,8 +65,11 @@ impl Samples {
     }
 }
 
+/// The watcher that takes the samples.
 struct Profiler {
+    /// Ticks of the sampling timer.
     clock: Arc<AtomicU64>,
+    /// Where they are collected.
     samples: Rc<RefCell<Samples>>,
 }
 
@@ -136,6 +150,7 @@ fn place(sources: &SourceMap, span: Span) -> (String, String) {
     (file, text.chars().take(60).collect())
 }
 
+/// Prints the tables.
 fn report(samples: &Samples, sources: &SourceMap, elapsed: Duration) {
     let total: u64 = samples.functions.values().map(|f| f.ticks).sum();
     eprintln!("\nprofile: {:.3} s", elapsed.as_secs_f64());

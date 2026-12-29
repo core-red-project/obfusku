@@ -58,6 +58,7 @@ impl Checker {
         }
     }
 
+    /// Types a name.
     fn infer_var(&mut self, name: &str, span: Span, env: &TypeEnv) -> Infer<Type> {
         match env.get(name) {
             Some(scheme) => {
@@ -90,6 +91,7 @@ impl Checker {
         Ok(Type::function(param_ty, body_ty))
     }
 
+    /// Types an application.
     fn infer_apply(&mut self, func: &Expr, arg: &Expr, span: Span, env: &TypeEnv) -> Infer<Type> {
         let func_ty = self.infer(func, env)?;
         let arg_ty = self.infer(arg, env)?;
@@ -120,6 +122,7 @@ impl Checker {
         }
     }
 
+    /// Types a cell read.
     fn infer_read(&mut self, cell: &Expr, span: Span, env: &TypeEnv) -> Infer<Type> {
         let cell_ty = self.infer(cell, env)?;
         match self.resolve(&cell_ty) {

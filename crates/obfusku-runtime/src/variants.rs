@@ -36,6 +36,7 @@ pub struct VariantMeta {
 /// Every known constructor, and how many each type has so far.
 #[derive(Default)]
 struct Table {
+    /// Variants by constructor name.
     variants: HashMap<String, VariantMeta>,
     /// Variants declared so far per type name — `☈` grows as
     /// modules declare their own (`ADR-026`).

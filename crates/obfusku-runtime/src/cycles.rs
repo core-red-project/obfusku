@@ -43,9 +43,12 @@ impl Hasher for AddressHasher {
     }
 }
 
+/// Objects keyed by address.
 type ByAddress<T> = HashMap<usize, T, BuildHasherDefault<AddressHasher>>;
 
+/// What this thread must scan to find unreachable cycles.
 struct Registry {
+    /// Every live cell, by address.
     cells: ByAddress<Weak<RefCell<Value>>>,
     /// Collect when this many are remembered.
     next: usize,
@@ -60,16 +63,27 @@ thread_local! {
 
 /// One shared allocation that can hold references.
 pub(crate) enum Handle {
+    /// A mutable cell.
     Cell(Rc<RefCell<Value>>),
+    /// A constructed value.
     Adt(Rc<Adt>),
+    /// A closure.
     Closure(Rc<ClosureData>),
+    /// The values a frame or closure captured.
     Captured(Rc<[Value]>),
+    /// A recursive group.
     Group(Rc<Group>),
+    /// A host function holding arguments.
     Native(Rc<NativeFn>),
+    /// An array.
     Vector(Rc<Repr>),
+    /// An inner node of an array.
     Trie(Rc<TrieNode>),
+    /// A leaf of an array.
     Leaves(Rc<Vec<Value>>),
+    /// A node of an ordered map or set.
     Tree(Rc<MapNode>),
+    /// A hash map.
     Hash(Rc<HashTable>),
 }
 
@@ -93,10 +107,12 @@ macro_rules! with_rc {
 }
 
 impl Handle {
+    /// The object's identity.
     fn address(&self) -> usize {
         with_rc!(self, rc => Rc::as_ptr(rc).cast::<u8>() as usize)
     }
 
+    /// References to the object.
     fn holders(&self) -> usize {
         with_rc!(self, rc => Rc::strong_count(rc))
     }

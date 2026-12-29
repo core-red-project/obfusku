@@ -16,96 +16,153 @@ use std::sync::Arc;
 
 /// A value as plain data.
 pub(super) enum Packed {
+    /// [`Value::Int`].
     Int(i64),
+    /// [`Value::Real`].
     Real(f64),
+    /// [`Value::Int32`].
     Int32(i32),
+    /// [`Value::Int128`].
     Int128(i128),
+    /// [`Value::Real32`].
     Real32(f32),
+    /// [`Value::Dec128`].
     Dec128(Decimal),
+    /// [`Value::Str`], flattened.
     Str(String),
+    /// [`Value::Bool`].
     Bool(bool),
+    /// [`Value::Unit`].
     Unit,
+    /// [`Value::Bytes`].
     Bytes(Vec<u8>),
+    /// A constructor and its fields.
     Adt(String, Vec<Packed>),
+    /// [`Value::Array`].
     Array(Vec<Packed>),
+    /// [`Value::Map`], as entries.
     Map(Vec<(Packed, Packed)>),
+    /// [`Value::Hash`], as entries.
     Hash(Vec<(Packed, Packed)>),
+    /// [`Value::Set`], as entries.
     Set(Vec<(Packed, Packed)>),
+    /// A function written in Obfusku.
     Closure {
+        /// Index of its code.
         proto: usize,
+        /// Arguments already supplied.
         args: Vec<Packed>,
+        /// Captured values.
         captured: Vec<Packed>,
+        /// Its recursive group: functions and shared captures.
         group: Option<(Vec<usize>, Vec<Packed>)>,
     },
+    /// Something shared rather than copied: a task, a channel, a connection.
     Handle(Arc<Box<dyn Any + Send + Sync>>),
     /// A host function, found again by name.
     Native(String, Vec<Packed>),
 }
 
 impl Packed {
+    /// The `☇∄` a thread raises when something cannot be copied.
     pub(super) fn invalid_operation(message: &str) -> Packed {
         Packed::Adt("☇∄".to_string(), vec![Packed::Str(message.to_string())])
     }
 }
 
+/// A recursive group built inside a function.
 struct PackedGroup {
+    /// The functions of the group.
     members: Vec<usize>,
+    /// What the group captures.
     captures: Box<[Source]>,
 }
 
+/// A [`Proto`] with every reference replaced by an index.
 struct PackedProto {
+    /// The name it is bound to.
     name: String,
+    /// Parameters.
     arity: u32,
+    /// Registers a frame needs.
     registers: u32,
+    /// The instructions.
     code: Vec<Op>,
+    /// Where each instruction came from.
     spans: Vec<Span>,
+    /// [`Inlined`] ranges, as plain data.
     inlined: Vec<(u32, u32, String, Span)>,
+    /// Constants.
     consts: Vec<Packed>,
+    /// Constructor names.
     tags: Vec<String>,
+    /// Top-level bindings, by index in the graph.
     globals: Vec<usize>,
+    /// Names reported when unbound.
     names: Vec<String>,
+    /// Host functions by name, with the arguments supplied.
     natives: Vec<(String, Vec<Packed>)>,
+    /// Inner functions and their captures.
     children: Vec<(usize, Box<[Source]>)>,
+    /// Recursive groups.
     groups: Vec<PackedGroup>,
+    /// Record fields read.
     fields: Vec<String>,
+    /// Record fields replaced.
     updates: Vec<Vec<String>>,
+    /// Dispatch table, by index.
     table: Option<usize>,
 }
 
+/// A top-level binding.
 struct PackedGlobal {
+    /// The name it is bound to.
     name: String,
+    /// Its value, if it had one.
     value: Option<Packed>,
+    /// Parameters.
     arity: Option<u32>,
 }
 
 /// The code and top-level names that packed values refer to.
 #[derive(Default)]
 pub(super) struct Graph {
+    /// Functions, by index.
     protos: Vec<Option<PackedProto>>,
+    /// Top-level bindings.
     globals: Vec<PackedGlobal>,
+    /// Dispatch tables: type key and implementation.
     tables: Vec<Vec<(String, Packed)>>,
 }
 
 /// Builds a [`Graph`], copying each piece of code and each name once.
 #[derive(Default)]
 pub(super) struct Packer {
+    /// What has been copied.
     graph: Graph,
+    /// Index of each function already copied.
     protos: HashMap<*const Proto, usize>,
+    /// Index of each binding already copied.
     globals: HashMap<*const GlobalCell, usize>,
+    /// Index of each table already copied.
     tables: HashMap<*const Table, usize>,
 }
 
+/// Fails with why a value cannot be copied.
 type Packing<T> = Result<T, &'static str>;
 
 impl Packer {
+    /// The code and names everything packed so far refers to.
     pub(super) fn finish(self) -> Graph {
         self.graph
     }
 
+    /// Copies each value.
     fn values<'a>(&mut self, items: impl IntoIterator<Item = &'a Value>) -> Packing<Vec<Packed>> {
         items.into_iter().map(|v| self.value(v)).collect()
     }
 
+    /// Copies each key and value.
     fn entries(&mut self, map: &PMap) -> Packing<Vec<(Packed, Packed)>> {
         map.entries()
             .iter()
@@ -113,6 +170,7 @@ impl Packer {
             .collect()
     }
 
+    /// Copies one value and what it reaches.
     pub(super) fn value(&mut self, value: &Value) -> Packing<Packed> {
         Ok(match value {
             Value::Int(n) => Packed::Int(*n),
@@ -155,6 +213,7 @@ impl Packer {
         })
     }
 
+    /// The index of a top-level binding, copying it the first time.
     fn global(&mut self, cell: &Rc<GlobalCell>) -> Packing<usize> {
         if let Some(id) = self.globals.get(&Rc::as_ptr(cell)) {
             return Ok(*id);
@@ -173,6 +232,7 @@ impl Packer {
         Ok(id)
     }
 
+    /// The index of a dispatch table, copying it the first time.
     fn table(&mut self, table: &Rc<Table>) -> Packing<usize> {
         if let Some(id) = self.tables.get(&Rc::as_ptr(table)) {
             return Ok(*id);
@@ -189,6 +249,7 @@ impl Packer {
         Ok(id)
     }
 
+    /// The index of a function, copying it the first time.
     fn proto(&mut self, proto: &Rc<Proto>) -> Packing<usize> {
         if let Some(id) = self.protos.get(&Rc::as_ptr(proto)) {
             return Ok(*id);
@@ -254,18 +315,25 @@ impl Packer {
 
 /// Rebuilds the values of one [`Graph`] on the current thread.
 pub(super) struct Unpacker<'a> {
+    /// What to rebuild from.
     graph: &'a Graph,
+    /// This thread's host functions.
     natives: &'a HashMap<String, Value>,
+    /// Functions rebuilt so far.
     protos: Vec<Option<Rc<Proto>>>,
+    /// Its top-level bindings.
     globals: Vec<Rc<GlobalCell>>,
+    /// Its dispatch tables.
     tables: Vec<Rc<Table>>,
     /// Whether the names and tables have their values yet.
     is_filled: bool,
 }
 
+/// Fails with the exception to raise on this thread.
 type Unpacking<T> = Result<T, Raised>;
 
 impl<'a> Unpacker<'a> {
+    /// Prepares to rebuild from `graph`, with this thread's host functions.
     pub(super) fn new(graph: &'a Graph, natives: &'a HashMap<String, Value>) -> Unpacker<'a> {
         Unpacker {
             graph,
@@ -288,6 +356,7 @@ impl<'a> Unpacker<'a> {
         }
     }
 
+    /// Gives names and tables their values, once.
     fn fill(&mut self) -> Unpacking<()> {
         if std::mem::replace(&mut self.is_filled, true) {
             return Ok(());
@@ -310,16 +379,19 @@ impl<'a> Unpacker<'a> {
         Ok(())
     }
 
+    /// Rebuilds each value.
     fn values(&mut self, items: &[Packed]) -> Unpacking<Vec<Value>> {
         items.iter().map(|p| self.value(p)).collect()
     }
 
+    /// Rebuilds an ordered map.
     fn entries(&mut self, entries: &[(Packed, Packed)]) -> Unpacking<PMap> {
         entries.iter().try_fold(PMap::new(), |map, (k, v)| {
             Ok(map.insert(self.value(k)?, self.value(v)?))
         })
     }
 
+    /// The host function called `name`, with `args` already supplied.
     fn native(&mut self, name: &str, args: &[Packed]) -> Unpacking<Rc<NativeFn>> {
         let Some(Value::Native(found)) = self.natives.get(name) else {
             return Err(failure(
@@ -336,6 +408,7 @@ impl<'a> Unpacker<'a> {
         }))
     }
 
+    /// Rebuilds one value.
     pub(super) fn value(&mut self, packed: &Packed) -> Unpacking<Value> {
         self.fill()?;
         Ok(match packed {
@@ -383,10 +456,12 @@ impl<'a> Unpacker<'a> {
         })
     }
 
+    /// Rebuilds the functions of a group.
     fn members(&mut self, ids: &[usize]) -> Unpacking<Rc<[Rc<Proto>]>> {
         ids.iter().map(|id| self.proto(*id)).collect()
     }
 
+    /// Rebuilds a function, once.
     fn proto(&mut self, id: usize) -> Unpacking<Rc<Proto>> {
         if let Some(done) = &self.protos[id] {
             return Ok(done.clone());
