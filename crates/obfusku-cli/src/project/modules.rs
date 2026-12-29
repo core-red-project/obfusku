@@ -16,8 +16,11 @@ use obfusku_typecheck::Prelude;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-/// Where module text comes from: the filesystem, or a bundle's embedded
-/// sources (`ADR-022`) keyed by virtual path.
+/// The unsaved text of the files an editor has open, by canonical path.
+pub type Buffers = HashMap<PathBuf, String>;
+
+/// Where module text comes from: the filesystem, a bundle's embedded sources
+/// (`ADR-022`) keyed by virtual path, or the filesystem as an editor sees it.
 #[derive(Clone, Copy, Default)]
 pub enum ModuleSource<'a> {
     /// Read from the filesystem.
@@ -25,16 +28,23 @@ pub enum ModuleSource<'a> {
     Disk,
     /// Look up in an in-memory map.
     Memory(&'a HashMap<PathBuf, String>),
+    /// The filesystem, with open buffers in place of what was last saved.
+    Overlay(&'a Buffers),
 }
 
 /// Everything the resolver needs from a source, so it is written once and
 /// works for disk and bundles alike.
 impl ModuleSource<'_> {
+    /// Whether paths are real ones, with manifests and packages beside them.
+    pub(crate) fn is_on_disk(self) -> bool {
+        !matches!(self, ModuleSource::Memory(_))
+    }
+
     /// `skip` names directories that are not searched (hidden ones never
     /// are): a dependency's tests and examples.
     fn find(self, index: &ModuleIndex, root: &Path, name: &str, skip: &[&str]) -> ModuleSearch {
         match self {
-            ModuleSource::Disk => index.find(root, name, skip),
+            ModuleSource::Disk | ModuleSource::Overlay(_) => index.find(root, name, skip),
             ModuleSource::Memory(files) => {
                 let visible = |p: &Path| {
                     p.strip_prefix(root).is_ok_and(|rel| {
@@ -66,13 +76,17 @@ impl ModuleSource<'_> {
                 .get(path)
                 .cloned()
                 .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound)),
+            ModuleSource::Overlay(open) => {
+                let unsaved = path.canonicalize().ok().and_then(|p| open.get(&p));
+                unsaved.map_or_else(|| std::fs::read_to_string(path), |text| Ok(text.clone()))
+            }
         }
     }
 
     /// The path with links resolved, to compare modules by.
     fn canonical(self, path: &Path) -> std::io::Result<PathBuf> {
         match self {
-            ModuleSource::Disk => path.canonicalize(),
+            ModuleSource::Disk | ModuleSource::Overlay(_) => path.canonicalize(),
             ModuleSource::Memory(files) if files.contains_key(path) => Ok(path.to_path_buf()),
             ModuleSource::Memory(_) => Err(std::io::ErrorKind::NotFound.into()),
         }
@@ -186,7 +200,7 @@ fn collision_error(name: &str, span: Span) -> Diagnostic {
 /// there are the package's direct dependencies searched, and two
 /// dependencies offering the same name are ambiguous. Returns the root of
 /// the package the module belongs to, which scopes its own imports.
-fn search_packages(
+pub(crate) fn search_packages(
     sources: ModuleSource,
     root: &Path,
     name: &str,
@@ -362,7 +376,7 @@ fn resolve_module_uncached(
 ) -> Result<ResolvedModule, Vec<Diagnostic>> {
     let source = sources.read(path).map_err(|e| vec![io_error(path, &e)])?;
 
-    let source_id = source_map.add_file(&source);
+    let source_id = source_map.add_file_at(path, &source);
     let tokens = obfusku_syntax::lexer::tokenize(&source, source_id).map_err(|d| vec![d])?;
     let surface = obfusku_syntax::parser::parse(&tokens, source_id)?;
 

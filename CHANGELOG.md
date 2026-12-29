@@ -21,6 +21,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The language server formats, outlines, finds definitions, references and Project symbols, renames local names, completes names and glyphs, folds, colours names by role, shows inferred types on hover and inline, and publishes an imported module's errors on that module's file (`ADR-046`).
+- `obfusku test --json` reports each test file's result as one JSON object.
 - Loops: `↻ cond { … }`, `↻ { … } cond` and `∀ x ← array { … }` (`ADR-039`).
 - Tuples of two to eight elements, `(a, b)`, as values, types and patterns (`ADR-038`).
 - Interfaces: `⌬` declares one and `⊨` implements it for a type, with dispatch on the first argument (`ADR-034`).
@@ -72,6 +74,7 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The language server answers a request it does not offer with an error instead of ignoring it.
 - `obfusku fmt` keeps a comment next to the local binding or match arm it was written by, instead of moving it above the function.
 - A parameter named like a top-level `≔˚` cell, or a pattern binder like it, was read as a cell and failed to type.
 - `✚`, `☠︎`, `✱`, `÷` and `⌗` infer an unknown left operand from the right one, so `λ(x) → x ✚ c` types.

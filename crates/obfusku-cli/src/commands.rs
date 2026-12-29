@@ -43,7 +43,7 @@ const USAGE: &str = "usage: obfusku <command> [args]\n\
      -h, --help               print this usage text and exit\n  \
      -V, --version            print the CLI version and exit (same as 'version')\n  \
      -q, --quiet              suppress warnings\n  \
-     --json                   'check': one JSON object of diagnostics on stdout";
+     --json                   'check', 'test': one JSON object on stdout";
 
 /// Every subcommand, in the order the usage text lists them. The single
 /// source for shell completions, so a new command cannot be forgotten there.
@@ -107,8 +107,8 @@ pub(crate) fn dispatch(mut args: Vec<String>) -> ExitCode {
     let check_format = take_flag(&mut args, &["--check"]);
     let write_format = take_flag(&mut args, &["--write"]);
     let quiet = take_flag(&mut args, &["-q", "--quiet"]);
-    if json && command != Some("check") {
-        eprintln!("error: '--json' is only supported by 'check'");
+    if json && !matches!(command, Some("check" | "test")) {
+        eprintln!("error: '--json' is only supported by 'check' and 'test'");
         return ExitCode::from(2);
     }
     if (check_format || write_format) && command != Some("fmt") {
@@ -138,7 +138,7 @@ pub(crate) fn dispatch(mut args: Vec<String>) -> ExitCode {
         Some("repl") => repl::run(),
         Some("bundle") => bundle::run(&args),
         Some("fetch") => fetch::run(&args),
-        Some("test") => test::run(&args),
+        Some("test") => test::run(&args, json),
         Some(unknown) => {
             eprintln!("unknown command: {unknown}");
             print_usage();

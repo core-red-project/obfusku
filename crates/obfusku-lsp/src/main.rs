@@ -1,7 +1,8 @@
 //! `obfusku-lsp`: a Language Server Protocol server for Obfusku.
 //!
 //! It speaks JSON-RPC over stdio (`lsp-server`) and reports diagnostics for
-//! every open document as it is edited. Analysis is the CLI's own pipeline
+//! every open document as it is edited, and answers formatting, outline,
+//! definition, hover and the other navigation requests (`ADR-046`). Analysis is the CLI's own pipeline
 //! (`obfusku_cli::analyze_text`), so the editor and `obfusku check` can never
 //! disagree about what is an error. There is no language logic in this crate.
 //!
@@ -24,12 +25,16 @@
 mod analyze;
 mod convert;
 mod documents;
+mod requests;
 mod server;
 mod uri;
 
 use lsp_server::Connection;
 use lsp_types::{
-    InitializeParams, ServerCapabilities, TextDocumentSyncCapability, TextDocumentSyncKind,
+    CompletionOptions, FoldingRangeProviderCapability, HoverProviderCapability, InitializeParams,
+    OneOf, SemanticTokensFullOptions, SemanticTokensOptions, SemanticTokensServerCapabilities,
+    ServerCapabilities, TextDocumentSyncCapability, TextDocumentSyncKind, TextDocumentSyncOptions,
+    TextDocumentSyncSaveOptions,
 };
 
 /// The checker recurses over the syntax tree, so analysis runs on a thread
@@ -40,11 +45,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (connection, io_threads) = Connection::stdio();
 
     let capabilities = ServerCapabilities {
-        text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
+        // Saves matter too: an open document may import the file saved.
+        text_document_sync: Some(TextDocumentSyncCapability::Options(
+            TextDocumentSyncOptions {
+                open_close: Some(true),
+                change: Some(TextDocumentSyncKind::FULL),
+                save: Some(TextDocumentSyncSaveOptions::Supported(true)),
+                ..Default::default()
+            },
+        )),
+        document_formatting_provider: Some(OneOf::Left(true)),
+        document_symbol_provider: Some(OneOf::Left(true)),
+        definition_provider: Some(OneOf::Left(true)),
+        hover_provider: Some(HoverProviderCapability::Simple(true)),
+        references_provider: Some(OneOf::Left(true)),
+        rename_provider: Some(OneOf::Left(true)),
+        inlay_hint_provider: Some(OneOf::Left(true)),
+        completion_provider: Some(CompletionOptions::default()),
+        folding_range_provider: Some(FoldingRangeProviderCapability::Simple(true)),
+        workspace_symbol_provider: Some(OneOf::Left(true)),
+        semantic_tokens_provider: Some(SemanticTokensServerCapabilities::SemanticTokensOptions(
+            SemanticTokensOptions {
+                legend: requests::token_legend(),
+                full: Some(SemanticTokensFullOptions::Bool(true)),
+                ..Default::default()
+            },
+        )),
         ..Default::default()
     };
     let init_params = connection.initialize(serde_json::to_value(capabilities)?)?;
-    let _params: InitializeParams = serde_json::from_value(init_params)?;
+    let params: InitializeParams = serde_json::from_value(init_params)?;
+    let folders: Vec<std::path::PathBuf> = params
+        .workspace_folders
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|folder| uri::to_path(&folder.uri))
+        .collect();
 
     // The worker takes ownership of `connection` and drops it before
     // returning: its sender must be released before `io_threads.join()`, or
@@ -52,7 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let worker = std::thread::Builder::new()
         .stack_size(ANALYSIS_STACK_BYTES)
         .spawn(move || {
-            let result = server::run(&connection).map_err(|e| e.to_string());
+            let result = server::run(&connection, &folders).map_err(|e| e.to_string());
             drop(connection);
             result
         })?;

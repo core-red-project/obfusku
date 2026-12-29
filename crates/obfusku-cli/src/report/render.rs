@@ -74,10 +74,69 @@ pub fn json(map: &SourceMap, is_ok: bool, diagnostics: &[Diagnostic]) -> String 
     out
 }
 
+/// How one test file fared.
+#[derive(Debug)]
+pub struct TestOutcome {
+    /// Its path from the Project root, `/`-separated.
+    pub file: String,
+    /// Whether it finished without an uncaught exception.
+    pub is_ok: bool,
+    /// How long it ran.
+    pub ms: u128,
+    /// Whether it was stopped for running too long.
+    pub is_timed_out: bool,
+    /// Why it failed; empty when it passed.
+    pub message: String,
+}
+
+/// The result of a `test` run on one line, for tools (`ADR-046`):
+/// `{"ok","passed","failed","tests":[{"file","ok","ms","timed_out","message"}]}`.
+#[must_use]
+pub fn tests_json(outcomes: &[TestOutcome]) -> String {
+    let passed = outcomes.iter().filter(|o| o.is_ok).count();
+    let failed = outcomes.len() - passed;
+    let mut out = format!(
+        "{{\"ok\":{},\"passed\":{passed},\"failed\":{failed},\"tests\":[",
+        failed == 0
+    );
+    for (i, o) in outcomes.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str("{\"file\":\"");
+        escape_json(&o.file, &mut out);
+        let _ = write!(
+            out,
+            "\",\"ok\":{},\"ms\":{},\"timed_out\":{},\"message\":\"",
+            o.is_ok, o.ms, o.is_timed_out
+        );
+        escape_json(&o.message, &mut out);
+        out.push_str("\"}");
+    }
+    out.push_str("]}");
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use obfusku_diagnostics::Span;
+
+    #[test]
+    fn a_test_run_is_one_object_with_each_file() {
+        let outcome = TestOutcome {
+            file: "tests/a_test.obk".to_string(),
+            is_ok: false,
+            ms: 3,
+            is_timed_out: false,
+            message: "boom\n".to_string(),
+        };
+        assert_eq!(
+            tests_json(&[outcome]),
+            "{\"ok\":false,\"passed\":0,\"failed\":1,\"tests\":[{\"file\":\"tests/a_test.obk\",\
+             \"ok\":false,\"ms\":3,\"timed_out\":false,\"message\":\"boom\\n\"}]}"
+        );
+    }
 
     #[test]
     fn json_escapes_and_locates() {

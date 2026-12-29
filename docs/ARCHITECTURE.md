@@ -12,7 +12,7 @@ Obfusku is an esoteric programming language with symbolic semantic primacy, curr
 | `obfusku-typecheck` | Principal Hindley-Milner type inference (Algorithm W), ADT registry, pattern exhaustiveness | `obfusku-core`, `obfusku-diagnostics` |
 | `obfusku-runtime` | Bytecode compiler, virtual machine, closures, tail calls, exceptions, host bindings | `obfusku-core`, `obfusku-diagnostics` |
 | `obfusku-fmt` | Canonical source code formatter with strict operator precedence and indentation | `obfusku-core`, `obfusku-syntax`, `obfusku-diagnostics` |
-| `obfusku-lsp` | Language Server Protocol (LSP) daemon providing real-time diagnostics over JSON-RPC | `obfusku-syntax`, `obfusku-typecheck`, `obfusku-diagnostics` |
+| `obfusku-lsp` | Language Server Protocol (LSP) daemon: diagnostics, formatting, completion, navigation and types over JSON-RPC | `obfusku-cli`, `obfusku-diagnostics` |
 | `obfusku-cli` | Command-line interface (`obfusku`), module resolution, bundled stdlib, interactive REPL | All workspace crates |
 
 ## Data flow

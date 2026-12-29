@@ -4,6 +4,7 @@
 use crate::diagnostic::Diagnostic;
 use crate::span::{SourceId, Span};
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 /// A 1-indexed line and column.
 ///
@@ -45,6 +46,8 @@ impl fmt::Display for LineCol {
 pub struct SourceMap {
     /// The text of each file, indexed by [`SourceId`].
     files: Vec<String>,
+    /// Where each was read from, for those that came from a file of their own.
+    paths: Vec<Option<PathBuf>>,
     /// Per file, the byte offset of each line's first byte; `line_starts[i][0]`
     /// is always `0`, and a trailing newline yields a final empty line.
     line_starts: Vec<Vec<u32>>,
@@ -71,8 +74,22 @@ impl SourceMap {
             .collect();
         let id = SourceId(self.files.len() as u32);
         self.files.push(text);
+        self.paths.push(None);
         self.line_starts.push(line_starts);
         id
+    }
+
+    /// [`Self::add_file`] for a text read from `path`, so a tool can point at it.
+    pub fn add_file_at(&mut self, path: impl Into<PathBuf>, text: impl Into<String>) -> SourceId {
+        let id = self.add_file(text);
+        self.paths[id.0 as usize] = Some(path.into());
+        id
+    }
+
+    /// The file `id` was read from, if it was added with one.
+    #[must_use]
+    pub fn path(&self, id: SourceId) -> Option<&Path> {
+        self.paths.get(id.0 as usize)?.as_deref()
     }
 
     /// How many files have been registered.

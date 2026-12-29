@@ -1,7 +1,7 @@
 //! Turning the client's document URIs into filesystem paths.
 
 use lsp_types::Uri;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The filesystem path a `file://` URI names, or `None` for any other scheme
 /// (an `untitled:` buffer has no directory to resolve imports against).
@@ -31,6 +31,23 @@ fn path_from_file_uri(uri: &str) -> Option<PathBuf> {
     };
     Some(PathBuf::from(path))
 }
+
+/// The `file://` URI of a path.
+pub(crate) fn from_path(path: &Path) -> Option<Uri> {
+    let text = path.to_str()?.replace('\\', "/");
+    let lead = if text.starts_with('/') { "" } else { "/" };
+    let encoded = percent_encoding::utf8_percent_encode(&text, PATH);
+    format!("file://{lead}{encoded}").parse().ok()
+}
+
+/// What a path must escape to be read back from a URI.
+const PATH: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+    .remove(b'/')
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~')
+    .remove(b':');
 
 #[cfg(test)]
 mod tests {

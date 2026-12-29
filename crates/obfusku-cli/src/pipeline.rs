@@ -27,9 +27,12 @@ pub(crate) use run::run_bundled;
 pub use source::{InspectKind, check_source, fmt_source, inspect_source, run_source};
 
 use crate::project::entry::{require_project_entry_point, resolve_entry_point};
+use crate::project::modules::{Buffers, ModuleSource};
 use host::Host;
 use obfusku_diagnostics::{Diagnostic, SourceMap};
 use obfusku_runtime::Value;
+use obfusku_typecheck::Inspection;
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 /// `run`'s reported value: the last top-level binding evaluated.
@@ -85,12 +88,46 @@ pub fn build_project(path: &Path) -> Result<Vec<Diagnostic>, Failure> {
     check::check_entry(require_project_entry_point(path), &Host::checking()).map(|c| c.warnings)
 }
 
+/// The types in an editor buffer, for hover.
+pub(crate) fn inspect_text(path: &Path, source: &str, open: &Buffers) -> Inspection {
+    let sink = RefCell::new(Inspection::default());
+    if let Some(root) = buffer_root(path) {
+        let host = Host {
+            inspection: Some(&sink),
+            sources: ModuleSource::Overlay(open),
+            ..Host::checking()
+        };
+        // Only the types are wanted; `analyze_text` reports what is wrong.
+        let _ = check::check_text(SourceMap::new(), source, &root, &host);
+    }
+    sink.into_inner()
+}
+
+/// The Project a buffer belongs to; one not yet saved belongs to the
+/// directory it would be saved in.
+pub(crate) fn buffer_root(path: &Path) -> Option<PathBuf> {
+    match resolve_entry_point(path) {
+        Ok(entry) => Some(entry.project_root),
+        Err(_) if !path.exists() => Some(
+            path.parent()
+                .map_or_else(|| PathBuf::from("."), Path::to_path_buf),
+        ),
+        Err(_) => None,
+    }
+}
+
 /// Diagnostics for `source` as the entry module of the Project containing
 /// `path` — the editor-buffer variant of [`check_file`], used by the
 /// language server. Returns the [`SourceMap`] the spans are relative to and
 /// every diagnostic (errors, or on success the warnings).
 #[must_use]
 pub fn analyze_text(path: &Path, source: &str) -> (SourceMap, Vec<Diagnostic>) {
+    analyze_buffer(path, source, &Buffers::new())
+}
+
+/// [`analyze_text`], reading the other files an editor has open from `open`.
+#[must_use]
+pub fn analyze_buffer(path: &Path, source: &str, open: &Buffers) -> (SourceMap, Vec<Diagnostic>) {
     let mut source_map = SourceMap::new();
     let root = match resolve_entry_point(path) {
         Ok(e) => e.project_root,
@@ -103,7 +140,11 @@ pub fn analyze_text(path: &Path, source: &str) -> (SourceMap, Vec<Diagnostic>) {
             return (source_map, vec![d]);
         }
     };
-    match check::check_text(source_map, source, &root, &Host::checking()) {
+    let host = Host {
+        sources: ModuleSource::Overlay(open),
+        ..Host::checking()
+    };
+    match check::check_text(source_map, source, &root, &host) {
         Ok(checked) => (checked.source_map, checked.warnings),
         Err((map, ds)) => (map, ds),
     }

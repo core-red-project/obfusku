@@ -1,13 +1,17 @@
 //! The server's copy of every open document.
 
+use crate::uri;
 use lsp_server::Notification;
 use lsp_types::notification::{
-    DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, Notification as _,
+    DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, DidSaveTextDocument,
+    Notification as _,
 };
 use lsp_types::{
     DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams, Uri,
 };
+use obfusku_cli::editor::Buffers;
 use std::collections::HashMap;
+use std::path::Path;
 
 /// An open document: the URI exactly as the client sent it, and its text.
 ///
@@ -28,6 +32,8 @@ pub(crate) enum Update {
     Analyze(String),
     /// The document closed: remove its diagnostics from the client.
     Clear(Uri),
+    /// A file changed on disk: any open document may import it.
+    Refresh,
 }
 
 /// All open documents, keyed by the URI's string form.
@@ -45,6 +51,31 @@ impl Documents {
     /// The document stored under `key`.
     pub(crate) fn get(&self, key: &str) -> Option<&Document> {
         self.open.get(key)
+    }
+
+    /// The key of every open document.
+    pub(crate) fn keys(&self) -> impl Iterator<Item = &String> {
+        self.open.keys()
+    }
+
+    /// Whether some open document is the file at `path`.
+    pub(crate) fn holds(&self, path: &Path) -> bool {
+        let same = |p: &Path| p.canonicalize().ok() == path.canonicalize().ok();
+        self.open
+            .values()
+            .any(|d| uri::to_path(&d.uri).is_some_and(|p| same(&p)))
+    }
+
+    /// What every open file holds now, saved or not, by canonical path.
+    pub(crate) fn buffers(&self) -> Buffers {
+        self.open
+            .values()
+            .filter_map(|d| {
+                let path = uri::to_path(&d.uri)?;
+                let path = path.canonicalize().unwrap_or(path);
+                Some((path, d.text.clone()))
+            })
+            .collect()
     }
 
     /// Applies a text-synchronization notification, returning what to publish
@@ -77,6 +108,7 @@ impl Documents {
                 self.open.remove(uri.as_str());
                 Some(Update::Clear(uri))
             }
+            DidSaveTextDocument::METHOD => Some(Update::Refresh),
             _ => None,
         }
     }

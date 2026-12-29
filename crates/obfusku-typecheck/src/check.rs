@@ -22,7 +22,7 @@ use crate::adt::AdtRegistry;
 use crate::typed::TypedModule;
 use crate::types::Scheme;
 use obfusku_core::ast::{Module, TypeDecl};
-use obfusku_diagnostics::Diagnostic;
+use obfusku_diagnostics::{Diagnostic, Span};
 use session::Session;
 use std::collections::{HashMap, HashSet};
 
@@ -122,6 +122,66 @@ pub fn check_shadowing(
         session.check_group(group);
     }
     session.into_result()
+}
+
+/// The types a tool can show for a module, gathered as far as checking gets:
+/// an ill-typed binding does not hide the others.
+#[derive(Debug, Default)]
+pub struct Inspection {
+    /// The type of each expression, in the order inferred.
+    pub expressions: Vec<(Span, String)>,
+    /// The type of each name visible at the top level.
+    pub names: HashMap<String, String>,
+}
+
+/// Infers `module` for a tool rather than for a verdict; it reports no errors.
+#[must_use]
+pub fn inspect(
+    module: &Module,
+    mut prelude: Prelude,
+    imported_type_decls: &[TypeDecl],
+    shadowable: &HashSet<String>,
+) -> Inspection {
+    for binding in module.all_bindings() {
+        if shadowable.contains(binding.name.as_str()) {
+            prelude.remove(binding.name.as_str());
+        }
+    }
+    let type_decls: Vec<TypeDecl> = module
+        .type_decls
+        .iter()
+        .chain(imported_type_decls)
+        .cloned()
+        .collect();
+    let Ok(registry) = AdtRegistry::build(&type_decls) else {
+        return Inspection::default();
+    };
+    let names: Vec<String> = prelude
+        .keys()
+        .cloned()
+        .chain(module.all_bindings().map(|b| b.name.clone()))
+        .collect();
+    let mut session = Session::new(registry, prelude);
+    session.checker.seen = Some(Vec::new());
+    for group in &module.bindings {
+        session.check_group(group);
+    }
+    let checker = &session.checker;
+    Inspection {
+        expressions: checker
+            .seen
+            .iter()
+            .flatten()
+            .map(|(span, ty)| (*span, checker.resolve(ty).describe()))
+            .collect(),
+        names: names
+            .into_iter()
+            .filter_map(|name| {
+                let ty = checker.resolve(&session.env.get(&name)?.ty).describe();
+                Some((name, ty))
+            })
+            .collect(),
+    }
 }
 
 #[cfg(test)]

@@ -15,6 +15,15 @@ impl Checker {
     /// Infers the type of `expr` in `env`, extending the substitution as it
     /// learns.
     pub(crate) fn infer(&mut self, expr: &Expr, env: &TypeEnv) -> Infer<Type> {
+        let ty = self.infer_form(expr, env)?;
+        if let Some(seen) = &mut self.seen {
+            seen.push((expr.span(), ty.clone()));
+        }
+        Ok(ty)
+    }
+
+    /// The rule of each form.
+    fn infer_form(&mut self, expr: &Expr, env: &TypeEnv) -> Infer<Type> {
         match expr {
             Expr::Lit(literal, _) => Ok(Type::of_literal(literal)),
             Expr::Var(name, span) => self.infer_var(name, *span, env),

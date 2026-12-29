@@ -5,6 +5,8 @@ use crate::project::manifest::Capabilities;
 use crate::project::modules::ModuleSource;
 use obfusku_diagnostics::{Diagnostic, SourceMap};
 use obfusku_runtime::Value;
+use obfusku_typecheck::Inspection;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -29,6 +31,8 @@ pub(super) struct Host<'a> {
     pub packages: Option<Packages>,
     /// Nothing will be evaluated (`check`, `build`, the language server).
     pub is_check_only: bool,
+    /// Filled with the entry module's types when a tool wants them.
+    pub inspection: Option<&'a RefCell<Inspection>>,
 }
 
 impl Host<'_> {

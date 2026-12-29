@@ -60,7 +60,7 @@ Part of the Core Red Project realm within the Sxnnyside Project ecosystem.
 - **Programs**: `⌁⇅⏵` runs another program without a shell, granted by the `run` capability.
 - **Deterministic Formatter**: Dedicated `obfusku-fmt` engine that canonizes source layout, operator precedence spacing, and semantic indentation with strict roundtrip fidelity.
 - **Profiler and Debugger**: `obfusku profile` samples where the time goes; `obfusku debug` steps with breakpoints, locals and the call chain.
-- **Language Server Protocol (LSP)**: Dedicated `obfusku-lsp` server providing real-time syntax and type diagnostics for editor integrations over JSON-RPC.
+- **Language Server Protocol (LSP)**: `obfusku-lsp` gives diagnostics, formatting, completion, navigation, rename and inferred types to any editor.
 - **Multi-Crate Workspace Architecture**: Strict separation of concerns across 8 decoupled workspace crates (`core`, `diagnostics`, `syntax`, `typecheck`, `runtime`, `fmt`, `lsp`, `cli`) forming an acyclic dependency graph.
 
 ## Installation

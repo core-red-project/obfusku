@@ -18,7 +18,7 @@ use crate::natives::{self, capability};
 use crate::project::deps::{self, Packages};
 use crate::project::entry::EntryPoint;
 use crate::project::manifest::{self, FsAccess};
-use crate::project::modules::{self, Ambient, ModuleSource};
+use crate::project::modules::{self, Ambient};
 use crate::report::host_error::read_error;
 use crate::stdlib;
 use obfusku_diagnostics::{Diagnostic, SourceMap};
@@ -64,7 +64,8 @@ pub(super) fn check_entry(
 /// root, but only for files on disk (an in-memory source has no root).
 fn capabilities_of(host: &Host, project_root: &Path) -> Option<manifest::Capabilities> {
     host.capabilities.clone().or_else(|| {
-        matches!(host.sources, ModuleSource::Disk)
+        host.sources
+            .is_on_disk()
             .then(|| manifest::load_manifest(project_root).ok())
             .flatten()
             .and_then(|m| m.capabilities)
@@ -76,7 +77,7 @@ fn capabilities_of(host: &Host, project_root: &Path) -> Option<manifest::Capabil
 fn packages_of(host: &Host, project_root: &Path) -> Result<Packages, Diagnostic> {
     match &host.packages {
         Some(p) => Ok(p.clone()),
-        None if matches!(host.sources, ModuleSource::Disk) => deps::load_packages(project_root),
+        None if host.sources.is_on_disk() => deps::load_packages(project_root),
         None => Ok(Packages::default()),
     }
 }
@@ -170,6 +171,14 @@ pub(super) fn check_text(
     let denied_uses = capability::denied_uses(&core_module, &denied);
     if !denied_uses.is_empty() {
         return Err((source_map, denied_uses));
+    }
+    if let Some(sink) = host.inspection {
+        *sink.borrow_mut() = obfusku_typecheck::inspect(
+            &core_module,
+            type_prelude.clone(),
+            &all_type_decls,
+            &shadowable,
+        );
     }
     match obfusku_typecheck::check_shadowing(
         &core_module,

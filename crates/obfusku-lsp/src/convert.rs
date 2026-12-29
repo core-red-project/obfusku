@@ -1,7 +1,9 @@
 //! Obfusku diagnostics as LSP diagnostics.
 
 use lsp_types::{Diagnostic as LspDiagnostic, DiagnosticSeverity, Position, Range};
-use obfusku_diagnostics::{Diagnostic, Severity, SourceId, SourceMap};
+use obfusku_diagnostics::{Diagnostic, Severity, SourceId, SourceMap, Span};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 /// The source every analysis registers first: the editor buffer itself.
 /// Any other id belongs to an imported module.
@@ -26,7 +28,7 @@ pub(crate) fn to_lsp_diagnostics(
             let own = d.primary.source == ENTRY;
             let at = |offset: u32| {
                 if own {
-                    utf16_position(source_map, d.primary.source, offset)
+                    position(source_map.text(d.primary.source), offset)
                 } else {
                     Position::new(0, 0)
                 }
@@ -49,6 +51,60 @@ pub(crate) fn to_lsp_diagnostics(
         .collect()
 }
 
+/// The diagnostics that belong to imported modules, under each one's file and
+/// with the positions they have there.
+pub(crate) fn foreign_diagnostics(
+    source_map: &SourceMap,
+    diagnostics: &[Diagnostic],
+) -> BTreeMap<PathBuf, Vec<LspDiagnostic>> {
+    let mut files: BTreeMap<PathBuf, Vec<LspDiagnostic>> = BTreeMap::new();
+    for d in diagnostics {
+        let source = d.primary.source;
+        let Some(path) = (source != ENTRY).then(|| source_map.path(source)).flatten() else {
+            continue;
+        };
+        files
+            .entry(path.to_path_buf())
+            .or_default()
+            .push(LspDiagnostic {
+                range: range(source_map.text(source), d.primary),
+                severity: Some(severity(d.severity)),
+                source: Some(SOURCE_NAME.to_string()),
+                message: d.message.clone(),
+                ..Default::default()
+            });
+    }
+    files
+}
+
+/// The LSP range of a span of `text`.
+pub(crate) fn range(text: &str, span: Span) -> Range {
+    Range {
+        start: position(text, span.start),
+        end: position(text, span.end),
+    }
+}
+
+/// The byte offset a client's position points at; past the end of a line or
+/// of the text clamps to it.
+pub(crate) fn offset(text: &str, at: Position) -> u32 {
+    let start: usize = text
+        .split_inclusive('\n')
+        .take(at.line as usize)
+        .map(str::len)
+        .sum();
+    let line = text[start..].split('\n').next().unwrap_or_default();
+    let mut units = 0;
+    let within = line
+        .char_indices()
+        .find(|(_, c)| {
+            units += c.len_utf16() as u32;
+            units > at.character
+        })
+        .map_or(line.len(), |(i, _)| i);
+    (start + within) as u32
+}
+
 /// The LSP severity for an Obfusku one.
 ///
 /// Kept here, not in `obfusku-diagnostics`: it is the LSP's vocabulary, and
@@ -68,8 +124,7 @@ const fn severity(severity: Severity) -> DiagnosticSeverity {
 /// character outside the Basic Multilingual Plane, which a string literal in
 /// an Obfusku program may well hold. An offset past the end clamps to it;
 /// one inside a glyph rounds down to its start.
-fn utf16_position(map: &SourceMap, source: SourceId, byte_offset: u32) -> Position {
-    let text = map.text(source);
+pub(crate) fn position(text: &str, byte_offset: u32) -> Position {
     let end = text.floor_char_boundary(byte_offset as usize);
     let line_start = text[..end].rfind('\n').map_or(0, |i| i + 1);
     let line = text[..line_start].matches('\n').count();

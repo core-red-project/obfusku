@@ -156,6 +156,8 @@ pub(crate) struct Checker {
     subst: HashMap<TypeVarId, Type>,
     /// The next fresh variable.
     next_var: u32,
+    /// Every expression's type, kept only when a tool asks for them.
+    pub(crate) seen: Option<Vec<(Span, Type)>>,
     /// Known data types.
     adt_registry: AdtRegistry,
     /// Non-fatal findings, currently unreachable `Match` arms.
@@ -186,6 +188,7 @@ impl Checker {
             deferred: Vec::new(),
             subst: HashMap::new(),
             next_var: 0,
+            seen: None,
             adt_registry,
             warnings: Vec::new(),
             lambda_param_vars: HashMap::new(),

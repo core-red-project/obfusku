@@ -1,8 +1,18 @@
 //! Checking an editor buffer.
 
-use crate::convert::{SOURCE_NAME, to_lsp_diagnostics};
+use crate::convert::{SOURCE_NAME, foreign_diagnostics, to_lsp_diagnostics};
 use lsp_types::{Diagnostic as LspDiagnostic, DiagnosticSeverity};
-use std::path::Path;
+use obfusku_cli::editor::Buffers;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// What one check found: in the buffer, and in the modules it imports.
+pub(crate) struct Analysis {
+    /// Diagnostics to show in the buffer.
+    pub(crate) own: Vec<LspDiagnostic>,
+    /// Diagnostics to show in imported files.
+    pub(crate) imported: BTreeMap<PathBuf, Vec<LspDiagnostic>>,
+}
 
 /// The LSP diagnostics for `source`, the text of the buffer at `path`.
 ///
@@ -13,15 +23,23 @@ use std::path::Path;
 /// A buffer that is not on disk yet is therefore checked, not reported
 /// unreadable.
 ///
+/// Imports of files in `open` are checked as typed, not as saved.
+///
 /// **Panic isolation.** The checker is large and the server holds every open
 /// file; a bug on one input must not take them all down. A panic becomes one
 /// diagnostic asking for a report, and the server keeps running.
-pub(crate) fn diagnostics_for(path: &Path, source: &str) -> Vec<LspDiagnostic> {
+pub(crate) fn diagnostics_for(path: &Path, source: &str, open: &Buffers) -> Analysis {
     std::panic::catch_unwind(|| {
-        let (source_map, diagnostics) = obfusku_cli::analyze_text(path, source);
-        to_lsp_diagnostics(&source_map, &diagnostics)
+        let (source_map, diagnostics) = obfusku_cli::analyze_buffer(path, source, open);
+        Analysis {
+            own: to_lsp_diagnostics(&source_map, &diagnostics),
+            imported: foreign_diagnostics(&source_map, &diagnostics),
+        }
     })
-    .unwrap_or_else(|_| vec![internal_error()])
+    .unwrap_or_else(|_| Analysis {
+        own: vec![internal_error()],
+        imported: BTreeMap::new(),
+    })
 }
 
 /// What is published when the checker panics.
@@ -44,13 +62,13 @@ mod tests {
 
     #[test]
     fn a_buffer_not_yet_on_disk_is_checked_not_reported_unreadable() {
-        let out = diagnostics_for(&unsaved("clean"), "x ≔ 1\n❧\n");
+        let out = diagnostics_for(&unsaved("clean"), "x ≔ 1\n❧\n", &Buffers::new()).own;
         assert!(out.is_empty(), "{out:?}");
     }
 
     #[test]
     fn a_type_error_is_reported_with_its_position() {
-        let out = diagnostics_for(&unsaved("bad"), "x ≔ 1 ✚ \"a\"\n❧\n");
+        let out = diagnostics_for(&unsaved("bad"), "x ≔ 1 ✚ \"a\"\n❧\n", &Buffers::new()).own;
         assert_eq!(out.len(), 1, "{out:?}");
         assert_eq!(out[0].severity, Some(DiagnosticSeverity::ERROR));
         assert_eq!(out[0].range.start.line, 0);
@@ -58,7 +76,7 @@ mod tests {
 
     #[test]
     fn a_syntax_error_is_reported() {
-        let out = diagnostics_for(&unsaved("syntax"), "x ≔\n❧\n");
+        let out = diagnostics_for(&unsaved("syntax"), "x ≔\n❧\n", &Buffers::new()).own;
         assert_ne!(out, [] as [lsp_types::Diagnostic; 0]);
     }
 

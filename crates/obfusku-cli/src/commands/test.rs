@@ -7,6 +7,7 @@
 
 use super::report::usage_error;
 use obfusku_cli::project::{load_manifest, matching_files, require_project_entry_point};
+use obfusku_cli::report::render::{TestOutcome, tests_json};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Output, Stdio};
@@ -18,8 +19,9 @@ const DEFAULT_TEST_TIMEOUT_SECS: u64 = 60;
 /// Where tests live when the manifest has no `[test] include`.
 const DEFAULT_TEST_PATTERN: &str = "tests/**/*.obk";
 
-/// `test [project]`.
-pub(super) fn run(args: &[String]) -> ExitCode {
+/// `test [--json] [project]`. With `is_json`, stdout carries only the final
+/// object.
+pub(super) fn run(args: &[String], is_json: bool) -> ExitCode {
     let target = args
         .get(2)
         .map_or_else(|| PathBuf::from("."), PathBuf::from);
@@ -48,7 +50,7 @@ pub(super) fn run(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     };
 
-    let (mut passed, mut failed) = (0usize, 0usize);
+    let mut outcomes = Vec::with_capacity(files.len());
     for file in &files {
         // `/`-separated on every OS, so output is comparable across them.
         let rel = file
@@ -58,36 +60,48 @@ pub(super) fn run(args: &[String]) -> ExitCode {
             .to_string()
             .replace('\\', "/");
         let started = Instant::now();
-        let outcome = run_with_timeout(&exe, file, &root, timeout);
+        let finished = run_with_timeout(&exe, file, &root, timeout);
         let ms = started.elapsed().as_millis();
-        match outcome {
-            Ok(Some(o)) if o.status.success() => {
-                passed += 1;
-                println!("ok    {rel} ({ms} ms)");
-            }
-            Ok(Some(o)) => {
-                failed += 1;
-                println!("FAIL  {rel} ({ms} ms)");
-                for line in String::from_utf8_lossy(&o.stderr).lines() {
-                    println!("      {line}");
-                }
-            }
-            Ok(None) => {
-                failed += 1;
-                println!("FAIL  {rel} ({ms} ms)");
-                println!("      timed out after {} s", timeout.as_secs());
-            }
-            Err(e) => {
-                failed += 1;
-                println!("FAIL  {rel}: could not start: {e}");
-            }
+        let is_timed_out = matches!(finished, Ok(None));
+        let (is_ok, message) = match finished {
+            Ok(Some(o)) if o.status.success() => (true, String::new()),
+            Ok(Some(o)) => (false, String::from_utf8_lossy(&o.stderr).into_owned()),
+            Ok(None) => (false, format!("timed out after {} s", timeout.as_secs())),
+            Err(e) => (false, format!("could not start: {e}")),
+        };
+        let outcome = TestOutcome {
+            file: rel,
+            is_ok,
+            ms,
+            is_timed_out,
+            message,
+        };
+        // Reported as each finishes, so a long run shows progress.
+        if !is_json {
+            print_outcome(&outcome);
         }
+        outcomes.push(outcome);
     }
-    println!("{passed} passed, {failed} failed");
+    let passed = outcomes.iter().filter(|o| o.is_ok).count();
+    let failed = outcomes.len() - passed;
+    if is_json {
+        println!("{}", tests_json(&outcomes));
+    } else {
+        println!("{passed} passed, {failed} failed");
+    }
     if failed == 0 {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)
+    }
+}
+
+/// One file's lines in the human report.
+fn print_outcome(outcome: &TestOutcome) {
+    let status = if outcome.is_ok { "ok  " } else { "FAIL" };
+    println!("{status}  {} ({} ms)", outcome.file, outcome.ms);
+    for line in outcome.message.lines() {
+        println!("      {line}");
     }
 }
 

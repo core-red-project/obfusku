@@ -37,7 +37,8 @@ mod typed;
 mod types;
 
 pub use check::{
-    Prelude, check, check_shadowing, check_with_prelude, check_with_prelude_and_types,
+    Inspection, Prelude, check, check_shadowing, check_with_prelude, check_with_prelude_and_types,
+    inspect,
 };
 pub use infer::instantiate_core_type;
 pub use typed::{TypeResult, TypedBinding, TypedModule};
