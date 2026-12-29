@@ -6,6 +6,7 @@
 use crate::report::host_error::host_error;
 use obfusku_diagnostics::Diagnostic;
 use std::path::Path;
+use std::sync::Arc;
 use toml::{Table, Value};
 
 /// File name that marks a project root.
@@ -34,11 +35,33 @@ pub enum FsAccess {
     Cwd,
 }
 
+/// How far a program may reach over the network (`ADR-042`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetAccess {
+    /// Not at all.
+    None,
+    /// Connecting out.
+    Client,
+    /// Connecting out and listening.
+    All,
+}
+
+/// Which programs may be started (`ADR-043`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunAccess {
+    /// None.
+    None,
+    /// Those named.
+    Only(Arc<[String]>),
+    /// Any.
+    All,
+}
+
 /// What the program may use (`ADR-029`). Present means everything not
 /// declared is denied; absent means everything is allowed.
 // One flag per capability family is the manifest's own shape.
 #[allow(clippy::struct_excessive_bools)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Capabilities {
     /// Console lines, standard streams and the terminal query.
     pub has_console: bool,
@@ -54,6 +77,10 @@ pub struct Capabilities {
     pub has_random: bool,
     /// Process exit.
     pub has_exit: bool,
+    /// Network reach.
+    pub net: NetAccess,
+    /// Programs it may start.
+    pub run: RunAccess,
 }
 
 /// The capability set a manifest's `[capabilities]` table declares.
@@ -67,6 +94,8 @@ impl Capabilities {
         has_clock: true,
         has_random: true,
         has_exit: true,
+        net: NetAccess::All,
+        run: RunAccess::All,
     };
 }
 
@@ -419,6 +448,18 @@ fn valid_repo_slug(v: &str) -> bool {
     })
 }
 
+fn program_list(path: &Path, v: &Value) -> Result<Arc<[String]>, Diagnostic> {
+    let names = v.as_array().and_then(|items| {
+        items
+            .iter()
+            .map(|item| item.as_str().map(str::to_string))
+            .collect::<Option<Vec<_>>>()
+    });
+    names.map(Arc::from).ok_or_else(|| {
+        invalid_manifest(path, "'run' must be true, false or a list of program names")
+    })
+}
+
 /// The `[capabilities]` table. Present means deny-by-default: every family
 /// not listed is off (`ADR-029`).
 fn parse_capabilities(path: &Path, t: &Table) -> Result<Capabilities, Diagnostic> {
@@ -426,7 +467,9 @@ fn parse_capabilities(path: &Path, t: &Table) -> Result<Capabilities, Diagnostic
         path,
         "capabilities",
         t,
-        &["console", "fs", "env", "args", "clock", "random", "exit"],
+        &[
+            "console", "fs", "env", "args", "clock", "random", "exit", "net", "run",
+        ],
     )?;
     let fs = match t.get("fs") {
         None => FsAccess::None,
@@ -448,7 +491,25 @@ fn parse_capabilities(path: &Path, t: &Table) -> Result<Capabilities, Diagnostic
             ));
         }
     };
+    let net = match t.get("net") {
+        None | Some(Value::Boolean(false)) => NetAccess::None,
+        Some(Value::String(s)) if s == "client" => NetAccess::Client,
+        Some(Value::String(s)) if s == "all" => NetAccess::All,
+        Some(other) => {
+            return Err(invalid_manifest(
+                path,
+                format!("'net' must be false, \"client\" or \"all\", found {other:?}"),
+            ));
+        }
+    };
+    let run = match t.get("run") {
+        None | Some(Value::Boolean(false)) => RunAccess::None,
+        Some(Value::Boolean(true)) => RunAccess::All,
+        Some(v) => RunAccess::Only(program_list(path, v)?),
+    };
     Ok(Capabilities {
+        run,
+        net,
         has_console: bool_field(path, t, "console", false)?,
         fs,
         has_env: bool_field(path, t, "env", false)?,

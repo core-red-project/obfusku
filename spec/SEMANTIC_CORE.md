@@ -915,7 +915,7 @@ structural order:
 decimal, `Real` with a fractional part (`1.0`), `Str` quoted with the six
 escapes of §5, `◉`/`◎`, `∅`, constructors as `Tag(a, b)`, records as
 `Tag { f: v ⟢ g: w }`, `List` as nested `⁝`, `Array` as `[a, b]`,
-`Map` as `Map[k ↦ v, …]`, `Set` as `Set[a, b]`. It is what `run` prints.
+`Map` as `⍬[k ↦ v, …]`, `Set` as `⍭[a, b]` (`ADR-044`). It is what `run` prints.
 
 **How the checker enforces it.** Each use records an obligation on the
 operand's type. Obligations on a type variable that a binding generalizes

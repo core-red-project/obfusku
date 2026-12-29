@@ -1,5 +1,7 @@
 //! Core AST to [`Node`]: name resolution.
 
+use super::inline::Scope;
+use super::node::Names;
 use super::node::{Arm, Member, Node, Pat, Source};
 use super::{Globals, intern};
 use crate::persistent::Text;
@@ -52,6 +54,8 @@ pub struct Compiler<'a> {
     pub globals: &'a mut Globals,
     /// The functions being compiled, outermost (the top level) first.
     functions: Vec<Function>,
+    /// Set while a copied body is compiled.
+    pub(super) inlining: Option<Scope>,
 }
 
 impl<'a> Compiler<'a> {
@@ -60,6 +64,7 @@ impl<'a> Compiler<'a> {
         Compiler {
             globals,
             functions: vec![Function::default()],
+            inlining: None,
         }
     }
 
@@ -91,9 +96,17 @@ impl<'a> Compiler<'a> {
         &mut self.functions[last]
     }
 
+    pub(super) fn binder_count(&mut self) -> usize {
+        self.current().binders.len()
+    }
+
     /// Compiles with `names` bound to the next free slots, and passes `f` the
     /// first of those slots.
-    fn scoped<T>(&mut self, names: Vec<String>, f: impl FnOnce(&mut Self, u32) -> T) -> T {
+    pub(super) fn scoped<T>(
+        &mut self,
+        names: Vec<String>,
+        f: impl FnOnce(&mut Self, u32) -> T,
+    ) -> T {
         let function = self.current();
         let base = function.binders.len();
         function.binders.extend(names);
@@ -121,6 +134,7 @@ impl<'a> Compiler<'a> {
             .iter()
             .map(|b| {
                 let (params, body) = lambda_chain(&b.value);
+                let param_names = names_of(&params);
                 let start = Function {
                     binders: params,
                     siblings: Rc::clone(&siblings),
@@ -141,6 +155,11 @@ impl<'a> Compiler<'a> {
                     slots: done.slots as u32,
                     body: Rc::new(body),
                     name: Rc::from(b.name.as_str()),
+                    names: Rc::new(Names {
+                        params: param_names,
+                        captures: captures.iter().map(|c| Rc::from(c.name.as_str())).collect(),
+                        span: b.span,
+                    }),
                 }
             })
             .collect();
@@ -151,6 +170,13 @@ impl<'a> Compiler<'a> {
     /// call traces can say which function was running.
     pub fn expr(&mut self, e: &Expr, hint: Option<&str>) -> Node {
         match e {
+            Expr::Var(name, span) if self.inlining.is_some() => {
+                let binders = self.functions.last().map_or(&[][..], |f| &f.binders);
+                match &self.inlining {
+                    Some(scope) => scope.node(name, binders, *span),
+                    None => Node::Unbound(Rc::from(name.as_str()), *span),
+                }
+            }
             Expr::Var(name, span) => match self.resolve(self.functions.len() - 1, name) {
                 Some(Source::Local(slot)) => Node::Local(slot),
                 Some(Source::Captured(i)) => Node::Captured(i),
@@ -163,13 +189,24 @@ impl<'a> Compiler<'a> {
             Expr::Lit(lit, _) => Node::Lit(literal_value(lit)),
             Expr::Lambda { .. } => {
                 let (params, body) = lambda_chain(e);
+                let param_names = names_of(&params);
                 let arity = params.len() as u32;
                 let start = Function {
                     binders: params,
                     ..Function::default()
                 };
                 let (body, function) = self.function(start, body);
+                let names = Rc::new(Names {
+                    params: param_names,
+                    captures: function
+                        .captures
+                        .iter()
+                        .map(|c| Rc::from(c.name.as_str()))
+                        .collect(),
+                    span: e.span(),
+                });
                 Node::Lambda {
+                    names,
                     arity,
                     slots: function.slots as u32,
                     captures: function.captures.into_iter().map(|c| c.from).collect(),
@@ -189,13 +226,22 @@ impl<'a> Compiler<'a> {
                     span,
                 } = func
                 {
-                    spine.push((arg, *span));
+                    spine.push((&**arg, *span));
                     func = inner;
                 }
                 let func = self.expr(func, None);
+                spine.reverse();
+                // A debugger shows the calls as written.
+                if let Node::Global(cell, _) = &func
+                    && let Some(template) = cell.template()
+                    && template.arity() == spine.len()
+                    && !crate::eval::is_keeping()
+                {
+                    let template = Rc::clone(template);
+                    return self.inline(&template, &spine);
+                }
                 let args: Box<[(Node, Span)]> = spine
                     .into_iter()
-                    .rev()
                     .map(|(arg, span)| (self.expr(arg, None), span))
                     .collect();
                 match saturated_native(&func, args.len()) {
@@ -239,6 +285,7 @@ impl<'a> Compiler<'a> {
                 self.scoped(vec![handler_param.clone()], |c, slot| Node::Catch {
                     body,
                     slot,
+                    name: Rc::from(handler_param.as_str()),
                     handler: Rc::new(c.expr(handler_body, None)),
                 })
             }
@@ -254,11 +301,16 @@ impl<'a> Compiler<'a> {
                 span: *span,
             },
             Expr::Let {
-                name, value, body, ..
+                name,
+                value,
+                body,
+                span,
             } => {
                 let value = Box::new(self.expr(value, Some(name)));
                 self.scoped(vec![name.clone()], |c, slot| Node::Let {
                     slot,
+                    name: Rc::from(name.as_str()),
+                    span: *span,
                     value,
                     body: Rc::new(c.expr(body, None)),
                 })
@@ -332,14 +384,20 @@ impl<'a> Compiler<'a> {
             .map(str::to_string)
             .collect();
         let vars = names.len() as u32;
+        let shown = names_of(&names);
         let (slot, result) = self.scoped(names, |c, slot| (slot, c.expr(&arm.result, None)));
         Arm {
             slot,
             pattern: lower_pattern(&arm.pattern),
             vars,
             result: Rc::new(result),
+            names: shown,
         }
     }
+}
+
+fn names_of(names: &[String]) -> Box<[Rc<str>]> {
+    names.iter().map(|n| Rc::from(n.as_str())).collect()
 }
 
 /// The native `func` names, when `args` arguments are exactly what it takes.

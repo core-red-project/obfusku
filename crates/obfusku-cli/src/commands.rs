@@ -26,6 +26,8 @@ use std::process::ExitCode;
 const USAGE: &str = "usage: obfusku <command> [args]\n\
      commands:\n  \
      run <file|project> [-- args]  run a program or Project directory\n  \
+     profile <file|project> [-- args]  run it and report where the time went\n  \
+     debug <file|project> [-- args]  step through it, with breakpoints and locals\n  \
      check <file|project>     type-check without executing\n  \
      test [project]           run the Project's test files (tests/**/*.obk, or [test] include)\n  \
      fmt [--check|--write] <file|project>  print the canonical source; --check exits 1 if it differs, --write rewrites the file\n  \
@@ -46,6 +48,8 @@ const USAGE: &str = "usage: obfusku <command> [args]\n\
 /// source for shell completions, so a new command cannot be forgotten there.
 pub(crate) const COMMANDS: &[&str] = &[
     "run",
+    "profile",
+    "debug",
     "check",
     "fmt",
     "inspect",
@@ -121,6 +125,8 @@ pub(crate) fn dispatch(mut args: Vec<String>) -> ExitCode {
             ExitCode::SUCCESS
         }
         Some("run") => args::with_path(&args, |p| run::run(p, &program_args)),
+        Some("profile") => args::with_path(&args, |p| run::profile(p, &program_args)),
+        Some("debug") => args::with_path(&args, |p| run::debug(p, &program_args)),
         Some("check") => args::with_path(&args, |p| run::check(p, json)),
         Some("build") => args::with_path(&args, run::build),
         Some("fmt") if write_format => format::write(&args),

@@ -8,16 +8,16 @@ fn uncaught_integer_overflow_is_a_clean_diagnostic_not_a_crash() {
     let out = bin().arg("run").arg(f.path()).output().unwrap();
     assert_eq!(out.status.code(), Some(1), "{out:?}");
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert!(stderr.contains("IntegerOverflow"), "{stderr}");
+    assert!(stderr.contains("☇⟁"), "{stderr}");
 }
 
 #[test]
 fn integer_overflow_is_catchable_by_the_existing_raise_catch_mechanism() {
     let f = write_temp(
         "result \u{2254} \u{260a} (9223372036854775807 \u{271a} 1) \u{3bb}(e) \u{2192} \u{27e1} e {\n  \
-         IntegerOverflow \u{2192} 42\n  \u{27e2} DivisionByZero \u{2192} 0\n  \
-         \u{27e2} NonExhaustiveMatch \u{2192} 0\n  \u{27e2} InvalidOperation(m) \u{2192} 0\n  \
-         \u{27e2} Failure(t, m) \u{2192} 0\n  \u{27e2} _ \u{2192} 0\n}\n\u{2767}\n",
+         ☇⟁ \u{2192} 42\n  \u{27e2} ☇÷ \u{2192} 0\n  \
+         \u{27e2} ☇⟡ \u{2192} 0\n  \u{27e2} ☇∄(m) \u{2192} 0\n  \
+         \u{27e2} ☇(t, m) \u{2192} 0\n  \u{27e2} _ \u{2192} 0\n}\n\u{2767}\n",
     );
     let out = bin().arg("run").arg(f.path()).output().unwrap();
     assert!(out.status.success(), "{out:?}");
@@ -398,7 +398,7 @@ c ≔ ⌁↑(⍕(down(50000) ✚ 1))
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.starts_with("5050\n42\n"), "{out:?}");
     assert!(
-        String::from_utf8_lossy(&out.stderr).contains("DivisionByZero"),
+        String::from_utf8_lossy(&out.stderr).contains("☇÷"),
         "{out:?}"
     );
 }
@@ -499,7 +499,7 @@ fn interfaces_reject_what_they_cannot_honour() {
         ),
         (&format!("{int}{int}"), "already implemented"),
         (
-            "⊨ Show(Array) {\n  λshow(xs: Array ▷ t): ⌘ → ⍕(xs)\n}\n",
+            "⊨ Show([]) {\n  λshow(xs: [t]): ⌘ → ⍕(xs)\n}\n",
             "requires something",
         ),
         (
@@ -545,7 +545,7 @@ b ≔ ⌁↑(⍕(⇶(λ(x) → 100 ÷ x)([1, 0, 2])))
         "{out:?}"
     );
     assert!(
-        String::from_utf8_lossy(&out.stderr).contains("DivisionByZero"),
+        String::from_utf8_lossy(&out.stderr).contains("☇÷"),
         "{out:?}"
     );
 }
@@ -569,8 +569,8 @@ fn a_cell_parameter_reads_and_rebinds_the_callers_cell() {
         "main.obk",
         "total ≔˚ 0
 n ≔˚ 100
-λadd(n: Cell ▷ ⟁, k: ⟁): ∅ → n ⚙︎ n ✚ k
-λfill(c: Cell ▷ ⟁, k: ⟁): ⟁ → ⟡ (k ≡ 0) {
+λadd(n: ˚ ▷ ⟁, k: ⟁): ∅ → n ⚙︎ n ✚ k
+λfill(c: ˚ ▷ ⟁, k: ⟁): ⟁ → ⟡ (k ≡ 0) {
   ◉ → c
   ⟢ ◎ → (
     u ≔ add(˚c, k)
@@ -578,7 +578,7 @@ n ≔˚ 100
   )
 }
 λshadow(total: ⟁): ⟁ → total
-once ≔ λ(c: Cell ▷ ⟁) → (
+once ≔ λ(c: ˚ ▷ ⟁) → (
   bump ≔ λ(k) → ˚c ⚙︎ c ✚ k
   u ≔ bump(1)
   c
@@ -603,21 +603,21 @@ fn updating_in_place_never_changes_a_collection_still_in_use() {
     let main = tree.write(
         "main.obk",
         "top ≔ [1, 2, 3]
-λbump(a: Array ▷ ⟁): Array ▷ ⟁ → ⊙(a)(0)(a[0] ✚ 10)
-λkeep(a: Array ▷ ⟁): ⟁ → (
+λbump(a: [⟁]): [⟁] → ⊙(a)(0)(a[0] ✚ 10)
+λkeep(a: [⟁]): ⟁ → (
   b ≔ bump(a)
   a[0] ✚ b[0] ✱ 100
 )
-λbranch(a: Array ▷ ⟁, again: ○): ⟁ → ⟡ again {
+λbranch(a: [⟁], again: ○): ⟁ → ⟡ again {
   ◉ → branch(⊙(a)(1)(50), ◎) ✚ a[1]
   ⟢ ◎ → a[1]
 }
-λheld(a: Array ▷ ⟁): ⟁ → (
+λheld(a: [⟁]): ⟁ → (
   read ≔ λ(i: ⟁) → a[i]
   b ≔ ⊕(a)(4)
   read(2) ✚ #(b) ✱ 100
 )
-λgrow(m: Map ▷ ⟁ ▷ ⟁, k: ⟁): ⟁ → (
+λgrow(m: ⍬ ▷ ⟁ ▷ ⟁, k: ⟁): ⟁ → (
   n ≔ ⊎(m)(k)(k)
   ⊛(m) ✚ ⊛(n) ✱ 10
 )

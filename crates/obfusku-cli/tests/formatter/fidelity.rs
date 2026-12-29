@@ -106,9 +106,9 @@ fn a_comment_inside_a_declaration_is_moved_above_it_not_dropped() {
 
 #[test]
 fn an_applied_type_argument_keeps_its_parentheses() {
-    let source = "λf(o: Optional ▷ (List ▷ ⟁)): ⟁ → ⟡ o {\n  ⧫(xs) → 1\n  ⟢ ⦰ → 0\n}\n❧\n";
+    let source = "λf(o: ⦰ ▷ (⊘ ▷ ⟁)): ⟁ → ⟡ o {\n  ⧫(xs) → 1\n  ⟢ ⦰ → 0\n}\n❧\n";
     let out = obfusku_cli::fmt_source(source).expect("formats");
-    assert!(out.contains("Optional ▷ (List ▷ ⟁)"), "{out}");
+    assert!(out.contains("⦰ ▷ (⊘ ▷ ⟁)"), "{out}");
     assert_eq!(out, obfusku_cli::fmt_source(&out).expect("formats again"));
 }
 

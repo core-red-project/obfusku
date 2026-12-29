@@ -123,7 +123,7 @@ mod tests {
         let registry = AdtRegistry::default().with_builtins();
         let mut errors = Vec::new();
         check_type_arity(
-            &CoreType::Adt("Array".into(), vec![]),
+            &CoreType::Adt("[]".into(), vec![]),
             &registry.adts,
             span(),
             &mut errors,
@@ -139,7 +139,7 @@ mod tests {
     #[test]
     fn nested_arity_errors_are_each_reported() {
         let registry = AdtRegistry::default().with_builtins();
-        let bare = CoreType::Adt("Array".into(), vec![]);
+        let bare = CoreType::Adt("[]".into(), vec![]);
         let ty = CoreType::function(bare.clone(), CoreType::cell(bare));
         let mut errors = Vec::new();
         check_type_arity(&ty, &registry.adts, span(), &mut errors);

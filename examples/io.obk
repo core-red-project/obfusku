@@ -5,7 +5,7 @@
 // 2. Sandboxed file reading via native `⌁↓⌬ : ⌘ → ⌘`.
 // 3. Sandboxed file writing via native `⌁↑⌬ : ⌘ → (⌘ → ∅)`.
 // 4. Interactive input note: `⌁↓ : ∅ → ⌘` reads a line from stdin,
-//    raising Failure("EOF", ...) when the input stream terminates.
+//    raising ☇("⌁∅", ...) when the input stream terminates.
 
 // 1. Console printing
 header ≔ "=== Obfusku I/O Subsystem ==="

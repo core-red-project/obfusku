@@ -9,19 +9,22 @@ use obfusku_diagnostics::Diagnostic;
 use std::collections::HashMap;
 
 /// The built-in open type every program shares (§15.2).
-pub(crate) const EXCEPTION: &str = "Exception";
+pub(crate) const EXCEPTION: &str = "☈";
 /// The built-in array type (§9.2).
-pub(crate) const ARRAY: &str = "Array";
+pub(crate) const ARRAY: &str = "[]";
 /// Built-in containers, which have type parameters but no constructors
 /// (`ADR-025`); `⌭` (bytes, `ADR-027`) is the one non-generic container.
-const CONTAINERS: [(&str, &[&str]); 6] = [
+const CONTAINERS: [(&str, &[&str]); 8] = [
     (ARRAY, &["t"]),
-    ("Map", &["k", "v"]),
-    ("Set", &["k"]),
-    ("Hash", &["k", "v"]),
+    ("⍬", &["k", "v"]),
+    ("⍭", &["k"]),
+    ("⧈", &["k", "v"]),
     // `Cell ▷ t` lowers to `CoreType::Cell`; this entry rejects a bare `Cell`.
-    ("Cell", &["t"]),
+    ("˚", &["t"]),
     ("⌭", &[]),
+    // A connection and a listening port (`ADR-042`).
+    ("⊶", &[]),
+    ("⊸", &[]),
 ];
 
 /// One declared type.
@@ -245,7 +248,7 @@ mod tests {
     #[test]
     fn containers_have_arity_but_no_constructors() {
         let registry = AdtRegistry::build(&[]).expect("builds");
-        assert_eq!(registry.adts["Map"].type_params, ["k", "v"]);
+        assert_eq!(registry.adts["⍬"].type_params, ["k", "v"]);
         assert_eq!(registry.adts["⌭"].type_params.len(), 0);
         assert_eq!(registry.adts[ARRAY].variants.len(), 0);
     }
@@ -268,7 +271,7 @@ mod tests {
 
     #[test]
     fn declaring_exception_extends_the_builtin_type() {
-        let extra = decl("Exception", &[], vec![variant("Timeout", vec![])]);
+        let extra = decl("☈", &[], vec![variant("Timeout", vec![])]);
         let registry = AdtRegistry::build(&[extra]).expect("builds");
         let exception = &registry.adts[EXCEPTION];
         assert!(exception.is_open);
@@ -304,7 +307,7 @@ mod tests {
         let bad = decl(
             "Holder",
             &[],
-            vec![variant("Hold", vec![CoreType::Adt("Array".into(), vec![])])],
+            vec![variant("Hold", vec![CoreType::Adt("[]".into(), vec![])])],
         );
         let errors = AdtRegistry::build(&[bad]).expect_err("arity mismatch");
         assert_eq!(errors.len(), 1);

@@ -346,6 +346,20 @@ pub struct Proto {
     pub(crate) updates: Vec<Vec<(String, FieldCache)>>,
     /// The implementations an interface method chooses among (`ADR-034`).
     pub(crate) table: Option<Rc<Table>>,
+    /// Source names, for a debugger.
+    pub(crate) vars: Vec<super::watch::Var>,
+    /// The copied functions, inner ones first.
+    pub(crate) inlined: Vec<Inlined>,
+}
+
+/// The instructions `from..to` that are the body of a function written
+/// elsewhere (`ADR-041`).
+#[derive(Debug, Clone)]
+pub(crate) struct Inlined {
+    pub(crate) from: u32,
+    pub(crate) to: u32,
+    pub(crate) name: Rc<str>,
+    pub(crate) call: Span,
 }
 
 /// Type key to implementation.

@@ -4,7 +4,7 @@ use super::support::*;
 
 #[test]
 fn exception_constructors_are_synthesized_and_referenceable() {
-    let module = lower_ok("result ≔ Failure(\"tag\", \"payload\")\n❧");
+    let module = lower_ok("result ≔ ☇(\"tag\", \"payload\")\n❧");
     match &flat(&module)[0].value {
         Expr::Apply { func, arg, .. } => {
             assert!(matches!(**arg, Expr::Lit(Literal::Str(ref s), _) if s == "payload"));
@@ -15,7 +15,7 @@ fn exception_constructors_are_synthesized_and_referenceable() {
                     ..
                 } => {
                     assert!(matches!(**tag, Expr::Lit(Literal::Str(ref s), _) if s == "tag"));
-                    assert!(matches!(**inner, Expr::Var(ref n, _) if n == "Failure"));
+                    assert!(matches!(**inner, Expr::Var(ref n, _) if n == "☇"));
                 }
                 other => panic!("expected inner Apply, got {other:?}"),
             }
@@ -26,13 +26,13 @@ fn exception_constructors_are_synthesized_and_referenceable() {
 
 #[test]
 fn raise_lowers_directly_to_core_raise() {
-    let module = lower_ok("result ≔ ☄ DivisionByZero\n❧");
+    let module = lower_ok("result ≔ ☄ ☇÷\n❧");
     assert!(matches!(&flat(&module)[0].value, Expr::Raise { .. }));
 }
 
 #[test]
 fn catch_lowers_to_core_catch_extracting_handler_param_and_body() {
-    let module = lower_ok("result ≔ ☊ (☄ DivisionByZero) λ(e) → 0\n❧");
+    let module = lower_ok("result ≔ ☊ (☄ ☇÷) λ(e) → 0\n❧");
     match &flat(&module)[0].value {
         Expr::Catch {
             body,
@@ -50,13 +50,13 @@ fn catch_lowers_to_core_catch_extracting_handler_param_and_body() {
 
 #[test]
 fn catch_handler_must_be_a_lambda_not_an_arbitrary_expression() {
-    let msg = lower_err("result ≔ ☊ (☄ DivisionByZero) 0\n❧");
+    let msg = lower_err("result ≔ ☊ (☄ ☇÷) 0\n❧");
     assert!(msg.contains("single-parameter Lambda"), "{msg}");
 }
 
 #[test]
 fn catch_handler_must_take_exactly_one_parameter() {
-    let msg = lower_err("result ≔ ☊ (☄ DivisionByZero) λ(a, b) → 0\n❧");
+    let msg = lower_err("result ≔ ☊ (☄ ☇÷) λ(a, b) → 0\n❧");
     assert!(msg.contains("exactly one parameter"), "{msg}");
 }
 

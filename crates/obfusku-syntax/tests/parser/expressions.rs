@@ -161,13 +161,13 @@ fn lambda_body_extends_across_a_pipe_before_the_next_declaration() {
 
 #[test]
 fn raise_parses_its_operand() {
-    let module = parse_ok("result ≔ ☄ DivisionByZero\n❧");
+    let module = parse_ok("result ≔ ☄ ☇÷\n❧");
     let Declaration::Value(decl) = &module.declarations[0] else {
         panic!("expected a Value declaration")
     };
     match &decl.value {
         Expression::Raise(value, _) => {
-            assert!(matches!(**value, Expression::Reference(ref n, _) if n == "DivisionByZero"));
+            assert!(matches!(**value, Expression::Reference(ref n, _) if n == "☇÷"));
         }
         other => panic!("expected a Raise, got {other:?}"),
     }
@@ -175,7 +175,7 @@ fn raise_parses_its_operand() {
 
 #[test]
 fn catch_parses_body_and_lambda_handler() {
-    let module = parse_ok("result ≔ ☊ (☄ DivisionByZero) λ(e) → 0\n❧");
+    let module = parse_ok("result ≔ ☊ (☄ ☇÷) λ(e) → 0\n❧");
     let Declaration::Value(decl) = &module.declarations[0] else {
         panic!("expected a Value declaration")
     };

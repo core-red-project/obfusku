@@ -223,7 +223,7 @@ fn self_referential_generic_variant_field_needs_explicit_type_application() {
     // `CoreType::Adt("List", [Param("t")])` for the recursive field
     // (the `List ▷ t` surface form) — must build and type-check cleanly.
     let list_decl = type_decl(
-        "List",
+        "⊘",
         vec!["t"],
         vec![
             variant("Nil", vec![]),
@@ -231,7 +231,7 @@ fn self_referential_generic_variant_field_needs_explicit_type_application() {
                 "Cons",
                 vec![
                     CoreType::Param("t".to_string()),
-                    CoreType::Adt("List".to_string(), vec![CoreType::Param("t".to_string())]),
+                    CoreType::Adt("⊘".to_string(), vec![CoreType::Param("t".to_string())]),
                 ],
             ),
         ],
@@ -269,7 +269,7 @@ fn bare_self_reference_with_wrong_arity_is_a_real_type_error() {
     // must be rejected at registry-build time, not silently accepted as
     // "the zero-argument `List`."
     let list_decl = type_decl(
-        "List",
+        "⊘",
         vec!["t"],
         vec![
             variant("Nil", vec![]),
@@ -277,7 +277,7 @@ fn bare_self_reference_with_wrong_arity_is_a_real_type_error() {
                 "Cons",
                 vec![
                     CoreType::Param("t".to_string()),
-                    CoreType::Adt("List".to_string(), vec![]),
+                    CoreType::Adt("⊘".to_string(), vec![]),
                 ],
             ),
         ],

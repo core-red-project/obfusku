@@ -45,17 +45,20 @@ Part of the Core Red Project realm within the Sxnnyside Project ecosystem.
 
 - **Symbol Primacy & Concrete Grammar**: Computation is expressed through a frozen symbolic alphabet (`λ`, `≔`, `⟡`, `⟢`, `▷`, `☄`, `☊`, `❧`) where glyphs embody semantic primacy rather than acting as ASCII cosmetic sugar.
 - **Principal Hindley-Milner Type Inference**: Sound, complete Algorithm W inference engine with parametric polymorphism, polymorphic generalization under value restriction, and explicit monomorphic annotations when desired.
-- **First-Class Algebraic Data Types**: Custom sum types with named constructor functions, recursive self-referential types (`List ▷ t`), and parameterized generic variants.
+- **First-Class Algebraic Data Types**: Custom sum types with named constructor functions, recursive self-referential types (`⊘ ▷ t`), and parameterized generic variants.
 - **Static Pattern Exhaustiveness**: High-assurance pattern matching compiler that statically verifies matrix coverage over constructors, literals, booleans (`◉`/`◎`), and wildcards (`_`), rejecting non-exhaustive branches before runtime.
 - **Constant-Stack Tail-Call Optimization (TCO)**: Trampoline-based evaluation runtime eliminating call stack growth on self and mutual tail calls, enabling unbounded recursive computations.
 - **Scoped Mutability & Explicit Reference Capture**: Immutable-by-default architecture with explicit mutable cells (`≔˚`), in-place rebind operations (`⚙︎`), and strict lexical closure capture sigils (`˚`).
 - **Loops and Tuples**: `↻ cond { … }`, `↻ { … } cond` and `∀ x ← xs { … }`, running as jumps without stack growth; unnamed `(a, b)` products as values, types and patterns.
-- **Dynamic-Extent Exception Architecture**: Structured, unwinding error model built around an open `Exception` ADT that programs extend with typed variants (`☈`), featuring clean `☄` (raise) and `☊` (catch) expression semantics.
+- **Dynamic-Extent Exception Architecture**: Structured, unwinding error model built around an open `☈` ADT that programs extend with typed variants (`☈`), featuring clean `☄` (raise) and `☊` (catch) expression semantics.
 - **Records and Generated Operations**: Record field access (`p.x`) and persistent update (`p.{x: v}`); equality, ordering (`<`, `⍋`) and rendering (`⍕`) are generated for every type without function parts and checked through generic functions.
-- **Collections**: `List`, a persistent `Array` (32-way trie: O(log n) get/set/push), and ordered persistent `Map`/`Set`, with construction, slicing, sorting and conversion natives.
-- **Ambient Functional Prelude**: Zero-dependency standard library (`stdlib.obk`) providing inductive collections (`List<T>`) and verified higher-order combinators (`map`, `filter`, `fold`) out of the box, visible to every module.
+- **Collections**: lists (`⊘`), a persistent array (`[t]`; 32-way trie: O(log n) get/set/push), and ordered persistent maps (`⍬`) and sets (`⍭`), with construction, slicing, sorting and conversion natives.
+- **Ambient Functional Prelude**: Zero-dependency standard library (`stdlib.obk`) providing inductive collections (`⊘ ▷ t`) and verified higher-order combinators (`map`, `filter`, `fold`) out of the box, visible to every module.
 - **Sandboxed Capability I/O**: Host interface providing console streaming (`print`), terminal input (`readLine`), and path-validated filesystem primitives (`readFile`, `writeFile`) scoped securely to entry directory roots.
+- **Networking**: TCP and TLS connections (`⌁⊕⊶`, `⌁⊕⊷`), listening ports (`⌁⊕⊸`) and an HTTP client (`⌁⇅`), granted by the `net` capability.
+- **Programs**: `⌁⇅⏵` runs another program without a shell, granted by the `run` capability.
 - **Deterministic Formatter**: Dedicated `obfusku-fmt` engine that canonizes source layout, operator precedence spacing, and semantic indentation with strict roundtrip fidelity.
+- **Profiler and Debugger**: `obfusku profile` samples where the time goes; `obfusku debug` steps with breakpoints, locals and the call chain.
 - **Language Server Protocol (LSP)**: Dedicated `obfusku-lsp` server providing real-time syntax and type diagnostics for editor integrations over JSON-RPC.
 - **Multi-Crate Workspace Architecture**: Strict separation of concerns across 8 decoupled workspace crates (`core`, `diagnostics`, `syntax`, `typecheck`, `runtime`, `fmt`, `lsp`, `cli`) forming an acyclic dependency graph.
 
@@ -138,6 +141,10 @@ obfusku run spell.obk -- --depth 10
 # Write a standalone executable (interpreter + sources)
 obfusku bundle my-project/ -o ouroboros
 
+# See where the time goes, or step through with breakpoints
+obfusku profile spell.obk
+obfusku debug spell.obk
+
 # Type-check without running
 obfusku check spell.obk
 
@@ -167,6 +174,8 @@ module = "main"
 console = true
 fs = "project"
 args = true
+net = "client"          # false, "client" or "all" (listen too)
+run = ["git"]           # false, true or the programs it may start
 
 [dependencies]
 utils = { github = "owner/repo", tag = "v1.2.0" }

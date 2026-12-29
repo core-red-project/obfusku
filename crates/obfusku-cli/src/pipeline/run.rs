@@ -7,7 +7,7 @@ use crate::project::deps::Packages;
 use crate::project::entry::EntryPoint;
 use crate::project::manifest::Capabilities;
 use crate::project::modules::ModuleSource;
-use obfusku_diagnostics::Diagnostic;
+use obfusku_diagnostics::{Diagnostic, SourceMap};
 use obfusku_runtime::Value;
 use std::path::Path;
 
@@ -36,6 +36,7 @@ pub(crate) fn run_bundled(
             packages: Some(packages),
             is_check_only: false,
         },
+        |_| {},
     )
 }
 
@@ -44,8 +45,10 @@ pub(crate) fn run_bundled(
 pub(super) fn run_entry(
     entry: Result<EntryPoint, Diagnostic>,
     host: &Host,
+    ready: impl FnOnce(&SourceMap),
 ) -> Result<(RunResult, Vec<Diagnostic>), Failure> {
     let checked = check_entry(entry, host)?;
+    ready(&checked.source_map);
     match obfusku_runtime::evaluate_with_prelude_traced(&checked.core_module, checked.values) {
         Ok(bindings) => {
             let last = bindings

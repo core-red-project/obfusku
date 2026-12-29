@@ -1,34 +1,34 @@
 // Obfusku Canonical Example: Exceptions and Error Handling
 //
 // Demonstrates:
-// 1. Raising custom exceptions using `☄ Failure(tag, message)`.
+// 1. Raising custom exceptions using `☄ ☇(tag, message)`.
 // 2. Intercepting exceptions with the catch expression `☊ (guarded) handler`.
 // 3. Pattern matching against the built-in `Exception` ADT variants.
-// 4. Catching runtime arithmetic exceptions such as DivisionByZero.
+// 4. Catching runtime arithmetic exceptions such as ☇÷.
 
 // Safe integer division with explicit raise
 λsafeDivide(numerator: ⟁, denominator: ⟁): ⟁ → ⟡ denominator ≡ 0 {
-  ◉ → ☄ DivisionByZero
+  ◉ → ☄ ☇÷
   ⟢ ◎ → numerator ÷ denominator
 }
 
-// Function that validates business rules and raises a tagged Failure
+// Function that validates business rules and raises a tagged ☇
 λvalidateAge(age: ⟁): ⌘ → ⟡ age < 0 {
-  ◉ → ☄ Failure("InvalidAge", "age cannot be negative")
+  ◉ → ☄ ☇("InvalidAge", "age cannot be negative")
   ⟢ ◎ → "valid"
 }
 
 // Catching a user-raised tagged failure
 caughtFailure ≔ ☊ (validateAge(−5)) λ(e) → ⟡ e {
-  Failure(tag, msg) → msg
-  ⟢ InvalidOperation(m) → m
-  ⟢ IntegerOverflow → "caught overflow"
+  ☇(tag, msg) → msg
+  ⟢ ☇∄(m) → m
+  ⟢ ☇⟁ → "caught overflow"
   ⟢ _ → "caught something else"
 }
 
 // Catching a runtime division-by-zero
 caughtDivZero ≔ ☊ (safeDivide(100, 0)) λ(e) → ⟡ e {
-  DivisionByZero → 0
+  ☇÷ → 0
   ⟢ _ → −1
 }
 

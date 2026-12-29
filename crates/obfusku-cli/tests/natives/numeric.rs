@@ -36,7 +36,7 @@ fn to_int_on_infinity_is_invalid_operation_not_integer_overflow() {
     let out = bin().arg("run").arg(f.path()).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert!(stderr.contains("InvalidOperation"), "{stderr}");
+    assert!(stderr.contains("☇∄"), "{stderr}");
 }
 
 #[test]
@@ -45,5 +45,5 @@ fn to_int_out_of_i64_range_is_integer_overflow_not_invalid_operation() {
     let out = bin().arg("run").arg(f.path()).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert!(stderr.contains("IntegerOverflow"), "{stderr}");
+    assert!(stderr.contains("☇⟁"), "{stderr}");
 }

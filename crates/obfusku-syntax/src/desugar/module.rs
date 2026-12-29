@@ -144,7 +144,7 @@ fn lower_implement(lowerer: &mut Lowerer, out: &mut Output, decl: &surface::Impl
 /// built-in one, plus its constructor.
 fn lower_exception(out: &mut Output, variant: &VariantDecl) {
     out.type_decls.push(core::TypeDecl {
-        tag: "Exception".to_string(),
+        tag: "☈".to_string(),
         type_params: Vec::new(),
         variants: vec![lower_variant(variant)],
         span: variant.span,
@@ -164,12 +164,6 @@ fn lower_type_declaration(
     out: &mut Output,
     decl: &surface::TypeDeclaration,
 ) {
-    if decl.tag == "Cell" {
-        out.errors.push(Diagnostic::error(
-            "'Cell' is the built-in mutable cell type (SEMANTIC_CORE.md §12.1)",
-            decl.span,
-        ));
-    }
     for variant in &decl.variants {
         if let Some(field_names) = &variant.field_names {
             lowerer
@@ -301,7 +295,7 @@ mod tests {
     #[test]
     fn an_exception_declaration_extends_the_open_exception_type() {
         let m = lower("☈ Boom(⌘)\n❧").unwrap();
-        assert_eq!(m.type_decls[0].tag, "Exception");
+        assert_eq!(m.type_decls[0].tag, "☈");
         assert_eq!(m.type_decls[0].variants[0].tag, "Boom");
         assert!(m.bound_names().any(|n| n == "Boom"));
     }

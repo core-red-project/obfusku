@@ -113,7 +113,7 @@ fn map_and_set_are_persistent_and_ordered() {
             "m ≔ ⊎(⊎(⍬)(\"b\")(2))(\"a\")(1)\nm2 ≔ ⊖(m)(\"a\")\n\
              result ≔ ⍕(⁝(⍕(m), ⁝(⍕(m2), ⊘)))\n❧"
         ),
-        "⁝(\"Map[\\\"a\\\" ↦ 1, \\\"b\\\" ↦ 2]\", ⁝(\"Map[\\\"b\\\" ↦ 2]\", ⊘))"
+        "⁝(\"⍬[\\\"a\\\" ↦ 1, \\\"b\\\" ↦ 2]\", ⁝(\"⍬[\\\"b\\\" ↦ 2]\", ⊘))"
     );
     let v = run_full_ok("s ≔ ⊌(⊌(⍭)(3))(3)\nresult ≔ ⊚(s)\n❧");
     assert_eq!(as_int(v), 1);
@@ -184,7 +184,7 @@ fn a_hash_map_lists_in_insertion_order_and_older_versions_stay() {
     );
     assert_eq!(
         out,
-        "Hash[7 ↦ \"b\", 3 ↦ \"a\"] Hash[3 ↦ \"a\", 9 ↦ \"c\"] \
+        "⧈[7 ↦ \"b\", 3 ↦ \"a\"] ⧈[3 ↦ \"a\", 9 ↦ \"c\"] \
          2⁝(3, ⁝(9, ⊘))⁝(\"a\", ⁝(\"c\", ⊘))"
     );
 }
@@ -192,7 +192,7 @@ fn a_hash_map_lists_in_insertion_order_and_older_versions_stay() {
 #[test]
 fn hash_maps_are_typed_compared_and_built_in_a_loop() {
     let v = run_full_ok(
-        "λfill(m: Hash ▷ ⟁ ▷ ⟁, i: ⟁): Hash ▷ ⟁ ▷ ⟁ → ⟡ (i ≡ 100) {\n\
+        "λfill(m: ⧈ ▷ ⟁ ▷ ⟁, i: ⟁): ⧈ ▷ ⟁ ▷ ⟁ → ⟡ (i ≡ 100) {\n\
            ◉ → m\n\
            ⟢ ◎ → fill(⧈⊎(m)(i)(i ✱ 2), i ✚ 1)\n\
          }\n\
@@ -215,8 +215,8 @@ fn a_hash_map_crosses_threads() {
 #[test]
 fn parameters_passed_on_unchanged_reach_self_and_other_tail_calls() {
     let v = run_full_ok(
-        "λlast(a: ⟁, b: Array ▷ ⟁, n: ⟁): ⟁ → a ✱ 100 ✚ b[0] ✚ n\n\
-         λloop(a: ⟁, b: Array ▷ ⟁, n: ⟁): ⟁ → ⟡ (n ≡ 3) {\n\
+        "λlast(a: ⟁, b: [⟁], n: ⟁): ⟁ → a ✱ 100 ✚ b[0] ✚ n\n\
+         λloop(a: ⟁, b: [⟁], n: ⟁): ⟁ → ⟡ (n ≡ 3) {\n\
            ◉ → last(a, b, n)\n\
            ⟢ ◎ → loop(a, b, n ✚ 1)\n\
          }\n\
@@ -238,7 +238,7 @@ fn tuples_are_built_matched_nested_and_compared() {
 #[test]
 fn a_bracket_that_opens_a_line_does_not_continue_the_line_above() {
     let v = run_full_ok(
-        "λpick(a: ⟁): Array ▷ ⟁ → (\n\
+        "λpick(a: ⟁): [⟁] → (\n\
            b ≔ a\n\
            [b, b]\n\
          )\n\
@@ -280,7 +280,7 @@ fn a_long_loop_uses_no_stack() {
 #[test]
 fn a_variable_a_closure_or_call_can_see_stays_shared() {
     let v = run_full_ok(
-        "λbump(c: Cell ▷ ⟁): ∅ → c ⚙︎ c ✚ 100\n\
+        "λbump(c: ˚ ▷ ⟁): ∅ → c ⚙︎ c ✚ 100\n\
          λrun(n: ⟁): ⟁ → (\n\
            seen ≔˚ 0\n\
            passed ≔˚ 0\n\
@@ -347,4 +347,44 @@ fn an_array_that_fails_to_update_is_intact_for_the_handler_and_after_it() {
          result ≔ run(5)\n❧",
     );
     assert_eq!(as_int(v), 433);
+}
+
+#[test]
+fn a_copied_function_keeps_its_own_names_and_argument_order() {
+    let v = run_full_ok(
+        "k ≔ 100\n\
+         λadd(x: ⟁, y: ⟁): ⟁ → (z ≔ x ✚ k z ☠︎ y)\n\
+         λtwice(x: ⟁): ⟁ → add(add(x, 1), x)\n\
+         λrun(x: ⟁): ⟁ → (\n\
+           k ≔ 7\n\
+           y ≔ 3\n\
+           v ≔˚ 10\n\
+           a ≔ add(y, k)\n\
+           b ≔ add(v, (u ≔ v ⚙︎ 20 v))\n\
+           a ✱ 1000000 ✚ b ✱ 1000 ✚ twice(x)\n\
+         )\n\
+         result ≔ run(5)\n❧",
+    );
+    assert_eq!(as_int(v), 96_090_199);
+}
+
+#[test]
+fn a_parallel_worker_runs_copied_functions() {
+    let v = run_full_ok(
+        "λdouble(x: ⟁): ⟁ → x ✱ 2\n\
+         λboth(x: ⟁): ⟁ → double(x) ✚ double(x ✚ 1)\n\
+         result ≔ ⇶(both, [1, 2])[1]\n❧",
+    );
+    assert_eq!(as_int(v), 10);
+}
+
+#[test]
+fn functions_that_call_each_other_are_not_copied_without_end() {
+    let v = run_full_ok(
+        "λeven(n: ⟁): ○ → ⟡ (n ≡ 0) { ◉ → ◉ ⟢ ◎ → odd(n ☠︎ 1) }\n\
+         λodd(n: ⟁): ○ → ⟡ (n ≡ 0) { ◉ → ◎ ⟢ ◎ → even(n ☠︎ 1) }\n\
+         λask(n: ⟁): ○ → even(n)\n\
+         result ≔ ask(10)\n❧",
+    );
+    assert!(matches!(v, obfusku_runtime::Value::Bool(true)));
 }

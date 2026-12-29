@@ -1,7 +1,8 @@
 //! Storage for top-level names.
 
+use super::Template;
 use crate::value::Value;
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -18,6 +19,8 @@ pub struct GlobalCell {
     pub value: RefCell<Option<Value>>,
     /// How many arguments the function takes, when known before it has run.
     declared: Cell<Option<u32>>,
+    /// Set for a function its callers may copy.
+    inline: OnceCell<Rc<Template>>,
 }
 
 impl GlobalCell {
@@ -28,7 +31,16 @@ impl GlobalCell {
             name: Rc::from(name),
             value: RefCell::new(value),
             declared: Cell::new(None),
+            inline: OnceCell::new(),
         })
+    }
+
+    pub(crate) fn allow_inlining(&self, template: Rc<Template>) {
+        let _ = self.inline.set(template);
+    }
+
+    pub(super) fn template(&self) -> Option<&Rc<Template>> {
+        self.inline.get()
     }
 
     pub(crate) fn declare_arity(&self, arity: u32) {

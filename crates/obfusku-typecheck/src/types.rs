@@ -192,7 +192,10 @@ impl Type {
             Type::Function(parameter, result) => {
                 format!("{} → {}", parameter.describe(), result.describe())
             }
-            Type::Cell(inner) => format!("Cell<{}>", inner.describe()),
+            Type::Cell(inner) => format!("˚<{}>", inner.describe()),
+            Type::Adt(name, args) if name == "[]" && args.len() == 1 => {
+                format!("[{}]", args[0].describe())
+            }
             Type::Adt(name, args) if args.is_empty() => name.clone(),
             Type::Adt(name, args) => {
                 let args: Vec<_> = args.iter().map(Type::describe).collect();
@@ -325,8 +328,8 @@ mod tests {
     #[test]
     fn describing_an_adt_lists_its_arguments() {
         let ty = Type::Adt("Pair".into(), vec![Type::Int, Type::cell(Type::Real)]);
-        assert_eq!(ty.describe(), "Pair<Int, Cell<Real>>");
-        assert_eq!(Type::exception().describe(), "Exception");
+        assert_eq!(ty.describe(), "Pair<Int, ˚<Real>>");
+        assert_eq!(Type::exception().describe(), "☈");
     }
 
     #[test]
@@ -356,7 +359,7 @@ mod tests {
     fn a_closed_type_converts_to_core() {
         let ty = Type::function(Type::Int, Type::array(Type::Str));
         let core = ty.to_core().expect("no variables remain");
-        assert_eq!(core.to_string(), "Int → Array<String>");
+        assert_eq!(core.to_string(), "Int → [String]");
     }
 
     #[test]

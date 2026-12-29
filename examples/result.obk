@@ -6,7 +6,7 @@
 
 // A domain function that can reasonably fail: division that reports
 // an expected failure as a value, not an exceptional unwind.
-λsafeDivide(numerator: ⟁, denominator: ⟁): Result ▷ ⟁ ▷ ⌘ →
+λsafeDivide(numerator: ⟁, denominator: ⟁): ✓ ▷ ⟁ ▷ ⌘ →
     ⟡ denominator ≡ 0 {
         ◉ → ✗("division by zero")
         ⟢ ◎ → ✓(numerator ÷ denominator)
@@ -14,7 +14,7 @@
 
 // Consuming a Result is ordinary pattern matching — no combinator
 // vocabulary is part of the 1.0 canon for Result.
-λdescribe(r: Result ▷ ⟁ ▷ ⌘): ⌘ →
+λdescribe(r: ✓ ▷ ⟁ ▷ ⌘): ⌘ →
     ⟡ r {
         ✓(v) → "ok"
         ⟢ ✗(msg) → msg

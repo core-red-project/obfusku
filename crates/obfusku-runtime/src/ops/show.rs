@@ -103,7 +103,7 @@ fn open(v: &Value, out: &mut String, pending: &mut Vec<Part>) {
             pending.push(text("]"));
         }
         Value::Map(m) => {
-            out.push_str("Map[");
+            out.push_str("⍬[");
             for (i, (k, val)) in m.entries().into_iter().enumerate() {
                 if i > 0 {
                     pending.push(text(", "));
@@ -113,12 +113,12 @@ fn open(v: &Value, out: &mut String, pending: &mut Vec<Part>) {
             pending.push(text("]"));
         }
         Value::Set(s) => {
-            out.push_str("Set[");
+            out.push_str("⍭[");
             queue_seq(s.entries().iter().map(|(k, _)| k), pending);
             pending.push(text("]"));
         }
         Value::Hash(m) => {
-            out.push_str("Hash[");
+            out.push_str("⧈[");
             for (i, (k, val)) in m.iter().enumerate() {
                 if i > 0 {
                     pending.push(text(", "));
@@ -208,9 +208,9 @@ mod tests {
         let arr = Value::Array(PVec::from_vec(vec![Value::Int(1), Value::Int(2)]));
         assert_eq!(show(&arr), "[1, 2]");
         let map = Value::Map(PMap::new().insert(Value::Int(1), Value::Int(2)));
-        assert_eq!(show(&map), "Map[1 ↦ 2]");
+        assert_eq!(show(&map), "⍬[1 ↦ 2]");
         let set = Value::Set(PMap::new().insert(Value::Int(1), Value::Unit));
-        assert_eq!(show(&set), "Set[1]");
+        assert_eq!(show(&set), "⍭[1]");
         assert_eq!(
             show(&Value::Bytes(Rc::new(vec![0xab_u8, 0x01]))),
             "⌭\"ab01\""

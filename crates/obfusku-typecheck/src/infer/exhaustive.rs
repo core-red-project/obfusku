@@ -196,7 +196,7 @@ mod tests {
     fn nested_checker() -> Checker {
         let param = |n: &str| CoreType::Param(n.to_string());
         let result = TypeDecl {
-            tag: "Result".into(),
+            tag: "✓".into(),
             type_params: vec!["t".into(), "e".into()],
             variants: vec![
                 variant("Ok", vec![param("t")]),
@@ -245,7 +245,7 @@ mod tests {
     #[test]
     fn missing_variants_are_named_in_declaration_order() {
         let c = nested_checker();
-        let ty = Type::Adt("Result".into(), vec![Type::Int, Type::Str]);
+        let ty = Type::Adt("✓".into(), vec![Type::Int, Type::Str]);
         let error = check(&c, &ty, &[ctor("Ok", vec![wildcard()])]).expect_err("missing Err");
         assert_eq!(
             error.message,
@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn a_hole_in_a_nested_position_is_found() {
         let c = nested_checker();
-        let ty = option_of(Type::Adt("Result".into(), vec![Type::Int, Type::Int]));
+        let ty = option_of(Type::Adt("✓".into(), vec![Type::Int, Type::Int]));
         let arms = [
             ctor("Some", vec![ctor("Ok", vec![wildcard()])]),
             ctor("None", vec![]),
@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn a_fully_covered_nested_match_is_exhaustive() {
         let c = nested_checker();
-        let ty = option_of(Type::Adt("Result".into(), vec![Type::Int, Type::Int]));
+        let ty = option_of(Type::Adt("✓".into(), vec![Type::Int, Type::Int]));
         let arms = [
             ctor("Some", vec![ctor("Ok", vec![wildcard()])]),
             ctor("Some", vec![ctor("Err", vec![wildcard()])]),
@@ -298,7 +298,7 @@ mod tests {
     #[test]
     fn exception_is_open_so_every_variant_still_needs_a_catch_all() {
         let c = checker();
-        let arms = [ctor("DivisionByZero", vec![])];
+        let arms = [ctor("☇÷", vec![])];
         let error = check(&c, &Type::exception(), &arms).expect_err("open type");
         assert!(error.message.contains("is an open type"));
     }

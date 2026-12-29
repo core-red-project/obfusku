@@ -38,10 +38,7 @@ pub fn set_host(host: Host) {
 }
 
 fn failure(message: &str) -> Raised {
-    Raised(Value::adt(
-        "InvalidOperation",
-        vec![Value::Str(Text::from(message))],
-    ))
+    Raised(Value::adt("☇∄", vec![Value::Str(Text::from(message))]))
 }
 
 /// What one application gave: a value or an exception, and where the latter

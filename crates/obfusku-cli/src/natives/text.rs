@@ -154,7 +154,7 @@ pub fn load() -> (Prelude, HashMap<String, Value>) {
         "⚑",
         func(
             list_str(),
-            Type::Adt("List".to_string(), vec![Type::Adt("⌑".to_string(), vec![])]),
+            Type::Adt("⊘".to_string(), vec![Type::Adt("⌑".to_string(), vec![])]),
         ),
         1,
         Rc::new(|a| {

@@ -16,6 +16,10 @@
 //! The generator is xorshift64* seeded from the clock and process id: fast
 //! and dependency-free, but **not cryptographic** — never for tokens or keys.
 
+mod http;
+pub(super) mod net;
+pub(super) mod spawn;
+
 use super::Natives;
 use super::marshal::{
     bytes_arg, bytes_type, func, int_arg, invalid, io_fail, str_arg, str_value, unit_to,

@@ -1,6 +1,12 @@
 //! `run`, `check` and `build`: the three commands that take a program
 //! through the whole pipeline and differ only in how far they go.
 
+mod debug;
+mod profile;
+
+pub(super) use debug::debug;
+pub(super) use profile::profile;
+
 use super::report::{entry_file_of, pipeline_failure, print_warnings, usage_error};
 use obfusku_cli::project::require_project_entry_point;
 use obfusku_cli::report::render;

@@ -1,7 +1,7 @@
 //! Copying values, with the code they run, between threads.
 
 use super::failure;
-use crate::eval::code::{GroupProto, Op, Source, Table};
+use crate::eval::code::{GroupProto, Inlined, Op, Source, Table};
 use crate::eval::{Proto, Raised};
 use crate::ir::GlobalCell;
 use crate::persistent::{HMap, PMap, PVec, Text};
@@ -41,10 +41,7 @@ pub(super) enum Packed {
 
 impl Packed {
     pub(super) fn invalid_operation(message: &str) -> Packed {
-        Packed::Adt(
-            "InvalidOperation".to_string(),
-            vec![Packed::Str(message.to_string())],
-        )
+        Packed::Adt("☇∄".to_string(), vec![Packed::Str(message.to_string())])
     }
 }
 
@@ -59,6 +56,7 @@ struct PackedProto {
     registers: u32,
     code: Vec<Op>,
     spans: Vec<Span>,
+    inlined: Vec<(u32, u32, String, Span)>,
     consts: Vec<Packed>,
     tags: Vec<String>,
     globals: Vec<usize>,
@@ -200,6 +198,11 @@ impl Packer {
             registers: proto.registers,
             code: proto.code.clone(),
             spans: proto.spans.clone(),
+            inlined: proto
+                .inlined
+                .iter()
+                .map(|i| (i.from, i.to, i.name.to_string(), i.call))
+                .collect(),
             consts: self.values(&proto.consts)?,
             tags: proto.tags.iter().map(ToString::to_string).collect(),
             globals: proto
@@ -390,6 +393,17 @@ impl<'a> Unpacker<'a> {
         // Only the functions written inside it are needed first, and those
         // nest, so this ends.
         let proto = Rc::new(Proto {
+            vars: Vec::new(),
+            inlined: p
+                .inlined
+                .iter()
+                .map(|(from, to, name, call)| Inlined {
+                    from: *from,
+                    to: *to,
+                    name: Rc::from(name.as_str()),
+                    call: *call,
+                })
+                .collect(),
             name: Rc::from(p.name.as_str()),
             arity: p.arity,
             registers: p.registers,

@@ -105,6 +105,20 @@ impl Lexer<'_> {
                 starts_line: false,
             });
         }
+        // `☇` alone is a failure; with what failed, another built-in error.
+        if c == '☇' {
+            self.chars.next();
+            let mut end = start + c.len_utf8();
+            if let Some(&(i, what @ ('÷' | '⟁' | '⟡' | '∄'))) = self.chars.peek() {
+                self.chars.next();
+                end = i + what.len_utf8();
+            }
+            return Some(Token {
+                kind: TokenKind::Ident(self.source[start..end].to_string()),
+                span: self.span(start, end),
+                starts_line: false,
+            });
+        }
         let name = match c {
             '⊘' | '⁝' | '⦰' | '⧫' | '✓' | '✗' | '⟐' | '⌿' | '⌽' | '⊡' | '⊟' | '⊞' | '#' | '⊙'
             | '↗' | '↘' | '⫽' | '⫴' | '⌫' | '∋' | '⍴' | '⊏' | '↦' | '⇝' | '⍕' | '⚑' | '⊕' | '⍪'
@@ -112,7 +126,7 @@ impl Lexer<'_> {
             | '⍭' | '⊌' | '⊝' | '∈' | '⊚' | '⌻' | '⌑' | '➤' | '◇' | '∥' | '⋆' | '⊓' | '⊔' | '⊗'
             | '∼' | '⋘' | '⋙' | '⊥' | '⊤' | '√' | '⌊' | '⌃' | '⌾' | '⋇' | 'ℯ' | 'ℓ' | '∿' | '∾'
             | '∠' | '⍥' | '∦' | 'ϖ' | '∞' | '⌶' | '⍂' | '⌯' | '⌮' | '⇧' | '⇩' | '⤳' | '⊢' | '⊣'
-            | '⍸' | '⇶' => c.to_string(),
+            | '⍸' | '⇶' | '⊶' | '⊸' => c.to_string(),
             _ => return None,
         };
         self.chars.next();
@@ -142,18 +156,21 @@ impl Lexer<'_> {
         }
         self.chars.next();
         let mut end = start + c.len_utf8();
-        if let Some(&(i, dir @ ('↑' | '↓' | '↯' | '⍰' | '⊕' | '⊖' | '⇄' | '⧉'))) = self.chars.peek()
+        if let Some(&(i, dir @ ('↑' | '↓' | '↯' | '⍰' | '⊕' | '⊖' | '⇄' | '⧉' | '⇅'))) =
+            self.chars.peek()
         {
             self.chars.next();
             end = i + dir.len_utf8();
             // `⌬` file, `⌥` program arguments, `⎈` environment (`ADR-022`),
             // `⍉` error stream (`ADR-023`), `⌂` directory, `⌭` bytes (`ADR-024`),
             // `⎙` text stream, `⎚` byte stream, `⌖` terminal, `⧗` wall clock,
-            // `⧖` monotonic clock, `⚀` integer dice, `⚁` real dice (`ADR-027`).
+            // `⧖` monotonic clock, `⚀` integer dice, `⚁` real dice (`ADR-027`),
+            // `⊶` connection, `⊷` encrypted, `⊸` listening port (`ADR-042`),
+            // `⏵` a program (`ADR-043`).
             if let Some(&(
                 i,
                 medium @ ('⌬' | '⌥' | '⎈' | '⍉' | '⌂' | '⌭' | '⎙' | '⎚' | '⌖' | '⧗' | '⧖' | '⚀'
-                | '⚁'),
+                | '⚁' | '⊶' | '⊷' | '⊸' | '⏵'),
             )) = self.chars.peek()
             {
                 self.chars.next();

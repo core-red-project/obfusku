@@ -11,6 +11,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Networking: TCP and TLS connections, listening ports and an HTTP client (`⊶ ⊷ ⊸ ⌁⇅`), gated by the `net` capability (`ADR-042`).
+- `⌁⇅⏵` runs another program, without a shell, gated by the `run` capability (`ADR-043`).
+- **Breaking:** built-in types, errors and error tags are written with glyphs, not English words (`ADR-044`).
+- `obfusku profile` and `obfusku debug` (`ADR-040`).
+- Small top-level functions are compiled into their callers, keeping their names in traces (`ADR-041`).
 - Loops: `↻ cond { … }`, `↻ { … } cond` and `∀ x ← array { … }` (`ADR-039`).
 - A loop runs as a jump, and a mutable variable nothing else can see is kept in a register.
 - Tuples of two to eight elements, `(a, b)`, as values, types and patterns (`ADR-038`).

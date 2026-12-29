@@ -157,7 +157,8 @@ impl fmt::Display for Type {
                 write!(f, "({from}) → {to}")
             }
             Type::Function(from, to) => write!(f, "{from} → {to}"),
-            Type::Cell(inner) => write!(f, "Cell<{inner}>"),
+            Type::Cell(inner) => write!(f, "˚<{inner}>"),
+            Type::Adt(name, args) if name == "[]" && args.len() == 1 => write!(f, "[{}]", args[0]),
             Type::Adt(name, args) if args.is_empty() => f.write_str(name),
             Type::Adt(name, args) => {
                 // A tuple reads as written (`ADR-038`).
@@ -224,11 +225,11 @@ mod tests {
     #[test]
     fn display_uses_the_diagnostic_vocabulary() {
         assert_eq!(Type::Str.to_string(), "String");
-        assert_eq!(Type::cell(Type::Int).to_string(), "Cell<Int>");
+        assert_eq!(Type::cell(Type::Int).to_string(), "˚<Int>");
         assert_eq!(Type::named("Shape").to_string(), "Shape");
         assert_eq!(
-            Type::Adt("Map".into(), vec![Type::Str, Type::Int]).to_string(),
-            "Map<String, Int>"
+            Type::Adt("⍬".into(), vec![Type::Str, Type::Int]).to_string(),
+            "⍬<String, Int>"
         );
         assert_eq!(Type::Param("t".into()).to_string(), "t");
     }

@@ -20,10 +20,12 @@
 
 mod compile;
 mod globals;
+mod inline;
 mod intern;
 mod node;
 
 pub use compile::{Compiler, literal_value};
 pub use globals::{GlobalCell, Globals};
+pub(crate) use inline::Template;
 pub use intern::intern;
-pub use node::{Arm, Member, Node, Pat, Source};
+pub use node::{Arm, Member, Names, Node, Pat, Source};

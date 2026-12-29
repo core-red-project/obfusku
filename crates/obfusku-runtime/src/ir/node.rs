@@ -43,6 +43,8 @@ pub enum Node {
         body: Rc<Node>,
         /// The name it was bound to, for call traces; `λ` if anonymous.
         name: Rc<str>,
+        /// The source names a debugger shows.
+        names: Rc<Names>,
     },
     /// Function application: a whole spine `f(a)(b)…`.
     Apply {
@@ -94,6 +96,8 @@ pub enum Node {
         body: Box<Node>,
         /// The slot the exception is bound to.
         slot: u32,
+        /// The exception's source name.
+        name: Rc<str>,
         /// The handler, run in tail position.
         handler: Rc<Node>,
     },
@@ -121,10 +125,26 @@ pub enum Node {
     Let {
         /// The slot bound.
         slot: u32,
+        /// Its source name.
+        name: Rc<str>,
+        /// Where the binding was written.
+        span: Span,
         /// The bound expression.
         value: Box<Node>,
         /// Run with the value pushed on the environment.
         body: Rc<Node>,
+    },
+    /// A function's body copied where it was called, its arguments already
+    /// bound; kept apart so traces still name it.
+    Inlined {
+        /// The copied function.
+        name: Rc<str>,
+        /// The call it replaces.
+        call: Span,
+        /// Where the function was written.
+        at: Span,
+        /// Its body.
+        body: Box<Node>,
     },
     /// Local functions that see each other.
     LetRec {
@@ -210,6 +230,7 @@ impl Node {
                 first: a, step: b, ..
             } => vec![a, b],
             Node::Let { value, body, .. } => vec![value, body],
+            Node::Inlined { body, .. } => vec![body],
             Node::LetRec { body, .. } => vec![body],
             Node::Catch { body, handler, .. } => vec![body, handler],
             Node::Match { scrutinee, arms } => std::iter::once(&**scrutinee)
@@ -226,6 +247,17 @@ impl Node {
                 .collect(),
         }
     }
+}
+
+/// What a function's own slots and captures were called.
+#[derive(Default)]
+pub struct Names {
+    /// The parameters, in slot order.
+    pub params: Box<[Rc<str>]>,
+    /// The captured values, in capture order.
+    pub captures: Box<[Rc<str>]>,
+    /// Where the function was written.
+    pub span: Span,
 }
 
 /// Where a captured value is read from.
@@ -251,6 +283,8 @@ pub struct Member {
     pub body: Rc<Node>,
     /// The declared name, for call traces.
     pub name: Rc<str>,
+    /// The source names a debugger shows.
+    pub names: Rc<Names>,
 }
 
 /// One compiled match arm.
@@ -263,6 +297,8 @@ pub struct Arm {
     pub slot: u32,
     /// The arm's result, run in tail position.
     pub result: Rc<Node>,
+    /// The variables' source names, in slot order.
+    pub names: Box<[Rc<str>]>,
 }
 
 /// A compiled pattern. Variable names are gone: the `n`-th binder (left to

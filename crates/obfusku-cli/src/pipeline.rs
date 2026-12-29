@@ -52,12 +52,23 @@ pub fn run_file_with_args(
     path: &Path,
     args: &[String],
 ) -> Result<(RunResult, Vec<Diagnostic>), Failure> {
+    observe_file(path, args, |_| {})
+}
+
+/// [`run_file_with_args`], calling `ready` with the sources once the program
+/// has checked and before it runs: where a profiler or debugger attaches.
+pub fn observe_file(
+    path: &Path,
+    args: &[String],
+    ready: impl FnOnce(&SourceMap),
+) -> Result<(RunResult, Vec<Diagnostic>), Failure> {
     run::run_entry(
         resolve_entry_point(path),
         &Host {
             args,
             ..Host::default()
         },
+        ready,
     )
 }
 

@@ -63,7 +63,7 @@ pub(super) fn check_entry(
 /// Capabilities in force: a bundle's own, else the manifest at the project
 /// root, but only for files on disk (an in-memory source has no root).
 fn capabilities_of(host: &Host, project_root: &Path) -> Option<manifest::Capabilities> {
-    host.capabilities.or_else(|| {
+    host.capabilities.clone().or_else(|| {
         matches!(host.sources, ModuleSource::Disk)
             .then(|| manifest::load_manifest(project_root).ok())
             .flatten()
@@ -108,7 +108,7 @@ pub(super) fn check_text(
     let caps = capabilities_of(host, project_root);
     // `fs = "cwd"` widens the filesystem root from the Project to the
     // caller's working directory; any other setting keeps the host's choice.
-    let cwd_root = match caps.map(|c| c.fs) {
+    let cwd_root = match caps.as_ref().map(|c| c.fs) {
         Some(FsAccess::Cwd) => std::env::current_dir().ok(),
         _ => None,
     };
@@ -121,16 +121,13 @@ pub(super) fn check_text(
         Ok(p) => p,
         Err(d) => return Err((source_map, vec![d])),
     };
-    let denied = caps.map_or_default(|c| capability::denied(&c));
-    capability::deny_natives(&denied, &mut values);
+    let denied = caps.as_ref().map_or_default(capability::denied);
+    capability::enforce(caps.as_ref(), &mut values);
     // Workers of `⇶` get the same natives, under the same grants.
     let (root, args) = (fs_root.to_path_buf(), host.args.to_vec());
     obfusku_runtime::set_host(std::sync::Arc::new(move || {
         let (_, mut values) = natives::load(Some(&root), &args);
-        capability::deny_natives(
-            &caps.map_or_default(|c| capability::denied(&c)),
-            &mut values,
-        );
+        capability::enforce(caps.as_ref(), &mut values);
         values
     }));
 

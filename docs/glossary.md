@@ -33,7 +33,7 @@
 ## Project & Tooling Architecture
 
 - **Project Manifest (`obfusku.toml`)**: Declarative project configuration file (Format 2) specifying module entrypoints, dependencies, and capability sandbox grants.
-- **Capability Sandboxing**: Security policy restricting program access to system resources (console, filesystem, environment, process exit) validated statically and enforced at native boundaries.
+- **Capability Sandboxing**: Security policy restricting program access to system resources (console, filesystem, network, running programs, environment, process exit) validated statically and enforced at native boundaries.
 - **Source Artifact**: A certified, verified directory structure representing a valid and distributable Obfusku package.
 - **Non-Monolithic Workspace**: Multi-crate Cargo organization separating language pipeline stages into independent compilation units (`core`, `diagnostics`, `syntax`, `typecheck`, `runtime`, `fmt`, `lsp`, `cli`).
 

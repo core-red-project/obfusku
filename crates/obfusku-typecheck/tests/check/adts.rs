@@ -148,7 +148,7 @@ fn optional_under_its_real_name_behaves_identically_to_the_earlier_option_fixtur
     // fixture used throughout the ADT slice — proving the mechanism
     // isn't accidentally keyed to that one specific name.
     let optional = type_decl(
-        "Optional",
+        "⦰",
         vec!["t"],
         vec![
             variant("Some", vec![CoreType::Param("t".to_string())]),
@@ -160,7 +160,7 @@ fn optional_under_its_real_name_behaves_identically_to_the_earlier_option_fixtur
     let typed = check_ok_adt(vec![optional], bindings);
     assert_eq!(
         monomorphic_type(&typed, "a"),
-        CoreType::Adt("Optional".into(), vec![CoreType::Int])
+        CoreType::Adt("⦰".into(), vec![CoreType::Int])
     );
 }
 
@@ -196,11 +196,11 @@ fn ok_and_err_construct_and_independently_instantiate_their_type_parameter() {
     let typed = check_ok_adt(vec![result_type_decl()], bindings);
     assert_eq!(
         monomorphic_type(&typed, "success"),
-        CoreType::Adt("Result".into(), vec![CoreType::Int, CoreType::Str])
+        CoreType::Adt("✓".into(), vec![CoreType::Int, CoreType::Str])
     );
     assert_eq!(
         monomorphic_type(&typed, "failure"),
-        CoreType::Adt("Result".into(), vec![CoreType::Int, CoreType::Str])
+        CoreType::Adt("✓".into(), vec![CoreType::Int, CoreType::Str])
     );
 }
 
@@ -233,7 +233,7 @@ fn result_int_string_infers_both_parameters_together_when_both_are_used() {
 
 #[test]
 fn nested_result_type_checks_and_exhausts_recursively() {
-    // Result<Result<Int, Int>, Int> — nested exhaustiveness across both
+    // ✓<✓<Int, Int>, Int> — nested exhaustiveness across both
     // the outer and inner Ok/Err at once.
     let mut bindings = result_constructor_bindings();
     bindings.push(binding("inner_ok", apply(var("Ok"), int(5))));
@@ -298,7 +298,7 @@ fn incomplete_result_match_names_the_missing_case() {
 
 #[test]
 fn result_payload_type_mismatch_is_rejected() {
-    // A fixed (non-generic) context forcing Result<Int, String> — Err's
+    // A fixed (non-generic) context forcing ✓<Int, String> — Err's
     // payload here is an Int, not the required String.
     let pair = type_decl(
         "Pair",
@@ -306,7 +306,7 @@ fn result_payload_type_mismatch_is_rejected() {
         vec![variant(
             "MkPair",
             vec![CoreType::Adt(
-                "Result".to_string(),
+                "✓".to_string(),
                 vec![CoreType::Int, CoreType::Str],
             )],
         )],
@@ -321,7 +321,7 @@ fn result_payload_type_mismatch_is_rejected() {
     let ds = check_err_adt(vec![result_type_decl(), pair], bindings);
     assert!(
         describe(&ds).contains("expected String, found Int")
-            || describe(&ds).contains("expected Result<Int, String>"),
+            || describe(&ds).contains("expected ✓<Int, String>"),
         "{}",
         describe(&ds)
     );
@@ -333,7 +333,7 @@ fn result_composed_with_optional_both_directions_type_check() {
     let mut bindings = option_constructor_bindings();
     bindings.extend(result_constructor_bindings());
     bindings.push(binding(
-        "a", // Result<Optional<Int>, ?>
+        "a", // ✓<Optional<Int>, ?>
         apply(var("Ok"), apply(var("Some"), int(5))),
     ));
     bindings.push(binding(
@@ -347,7 +347,7 @@ fn result_composed_with_optional_both_directions_type_check() {
         ),
     ));
     bindings.push(binding(
-        "b", // Optional<Result<Int, ?>>
+        "b", // Optional<✓<Int, ?>>
         apply(var("Some"), apply(var("Ok"), int(5))),
     ));
     bindings.push(binding(
@@ -364,7 +364,7 @@ fn result_composed_with_optional_both_directions_type_check() {
     let typed = check_ok_adt(vec![option_type_decl(), result_type_decl()], bindings);
     match &typed.bindings.iter().find(|b| b.name == "a").unwrap().ty {
         TypeResult::Monomorphic(CoreType::Adt(name, args)) => {
-            assert_eq!(name, "Result");
+            assert_eq!(name, "✓");
             assert!(matches!(&args[0], CoreType::Adt(n, _) if n == "Option"));
             assert_eq!(args[1], CoreType::Str);
         }
@@ -373,7 +373,7 @@ fn result_composed_with_optional_both_directions_type_check() {
     match &typed.bindings.iter().find(|b| b.name == "b").unwrap().ty {
         TypeResult::Monomorphic(CoreType::Adt(name, args)) => {
             assert_eq!(name, "Option");
-            assert!(matches!(&args[0], CoreType::Adt(n, _) if n == "Result"));
+            assert!(matches!(&args[0], CoreType::Adt(n, _) if n == "✓"));
         }
         other => panic!("unexpected type for 'b': {other:?}"),
     }
@@ -381,7 +381,7 @@ fn result_composed_with_optional_both_directions_type_check() {
 
 #[test]
 fn result_constructor_binding_generalizes_like_any_other_lambda() {
-    // `Ok` itself generalizes fully (∀t,e. t → Result<t,e>), reusable
+    // `Ok` itself generalizes fully (∀t,e. t → ✓<t,e>), reusable
     // like `id`; each use is Apply-shaped and individually monomorphic.
     let mut bindings = result_constructor_bindings();
     bindings.push(binding("a", apply(var("Ok"), int(5))));
@@ -409,11 +409,11 @@ fn result_constructor_binding_generalizes_like_any_other_lambda() {
     let typed = check_ok_adt(vec![result_type_decl()], bindings);
     assert_eq!(
         monomorphic_type(&typed, "a"),
-        CoreType::Adt("Result".into(), vec![CoreType::Int, CoreType::Str])
+        CoreType::Adt("✓".into(), vec![CoreType::Int, CoreType::Str])
     );
     assert_eq!(
         monomorphic_type(&typed, "b"),
-        CoreType::Adt("Result".into(), vec![CoreType::Str, CoreType::Str])
+        CoreType::Adt("✓".into(), vec![CoreType::Str, CoreType::Str])
     );
 }
 
@@ -447,12 +447,12 @@ fn apply_shaped_result_expression_does_not_generalize() {
         .ty
     {
         TypeResult::Monomorphic(CoreType::Adt(name, args)) => {
-            assert_eq!(name, "Result");
+            assert_eq!(name, "✓");
             assert_eq!(args[0], CoreType::Int);
             assert_eq!(args[1], CoreType::Str);
         }
         other => {
-            panic!("expected 'wrapped' to be a monomorphic Result<Int, String>, got {other:?}")
+            panic!("expected 'wrapped' to be a monomorphic ✓<Int, String>, got {other:?}")
         }
     }
 }
@@ -477,7 +477,7 @@ fn err_value_has_no_special_type_representation_distinct_from_any_other_adt() {
     let typed = check_ok_adt(vec![result_type_decl()], bindings);
     match &typed.bindings.iter().find(|b| b.name == "e").unwrap().ty {
         TypeResult::Monomorphic(CoreType::Adt(name, args)) => {
-            assert_eq!(name, "Result");
+            assert_eq!(name, "✓");
             assert_eq!(args[1], CoreType::Str);
         }
         other => panic!("expected an ordinary monomorphic Adt type, got {other:?}"),
@@ -487,14 +487,14 @@ fn err_value_has_no_special_type_representation_distinct_from_any_other_adt() {
 #[test]
 fn result_value_is_not_implicitly_convertible_to_its_payload_type() {
     // No auto-unwrap: a context requiring a concrete Int rejects a
-    // Result<Int, String> outright.
+    // ✓<Int, String> outright.
     let intbox = type_decl("IntBox", vec![], vec![variant("Box", vec![CoreType::Int])]);
     let mut bindings = result_constructor_bindings();
     bindings.push(unary_constructor_binding("Box"));
     bindings.push(binding("bad", apply(var("Box"), apply(var("Ok"), int(5)))));
     let ds = check_err_adt(vec![result_type_decl(), intbox], bindings);
     assert!(
-        describe(&ds).contains("argument type mismatch: expected Int, found Result"),
+        describe(&ds).contains("argument type mismatch: expected Int, found ✓"),
         "{}",
         describe(&ds)
     );

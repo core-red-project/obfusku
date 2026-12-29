@@ -177,10 +177,10 @@ mod tests {
     fn an_arity_error_is_collected_and_conversion_continues() {
         let mut c = checker();
         let mut errors = Vec::new();
-        let bare_array = CoreType::Adt("Array".into(), vec![]);
+        let bare_array = CoreType::Adt("[]".into(), vec![]);
         let ty = c.instantiate_declared(&bare_array, span(), &mut errors);
         assert_eq!(errors.len(), 1);
-        assert_eq!(ty, Type::Adt("Array".into(), vec![]));
+        assert_eq!(ty, Type::Adt("[]".into(), vec![]));
     }
 
     #[test]
@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn a_lambda_annotation_with_bad_arity_fails() {
         let mut c = checker();
-        let bad = CoreType::Adt("Map".into(), vec![CoreType::Int]);
+        let bad = CoreType::Adt("⍬".into(), vec![CoreType::Int]);
         assert!(c.instantiate_lambda_annotation(&bad, span()).is_err());
     }
 }

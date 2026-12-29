@@ -8,7 +8,7 @@
 λidentity(x: t): t → x
 
 // Function unwrapping an ambient Optional<Int> with a fallback default
-λunwrapOr(opt: Optional ▷ ⟁, fallback: ⟁): ⟁ →
+λunwrapOr(opt: ⦰ ▷ ⟁, fallback: ⟁): ⟁ →
     ⟡ opt {
         ⧫(v) → v
         ⟢ ⦰ → fallback

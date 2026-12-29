@@ -26,7 +26,7 @@ pub(super) fn lower_type_ref(ty: &TypeRef) -> Type {
             let arg = lower_type_ref(rhs);
             match lower_type_ref(lhs) {
                 // The built-in cell (`SEMANTIC_CORE.md` §12.1), not a declared type.
-                Type::Adt(name, args) if name == "Cell" && args.is_empty() => Type::cell(arg),
+                Type::Adt(name, args) if name == "˚" && args.is_empty() => Type::cell(arg),
                 Type::Adt(name, mut args) => {
                     args.push(arg);
                     Type::Adt(name, args)
@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn a_written_cell_is_the_built_in_cell() {
-        assert_eq!(lowered("Cell ▷ ⟁"), Type::cell(Type::Int));
+        assert_eq!(lowered("˚ ▷ ⟁"), Type::cell(Type::Int));
     }
 
     #[test]
@@ -169,8 +169,8 @@ mod tests {
     #[test]
     fn each_application_appends_one_type_argument() {
         assert_eq!(
-            lowered("Result ▷ ⟁ ▷ ⌘"),
-            Type::Adt("Result".into(), vec![Type::Int, Type::Str])
+            lowered("✓ ▷ ⟁ ▷ ⌘"),
+            Type::Adt("✓".into(), vec![Type::Int, Type::Str])
         );
     }
 

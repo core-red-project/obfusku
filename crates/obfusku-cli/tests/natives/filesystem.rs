@@ -30,7 +30,7 @@ fn read_file_with_a_parent_traversal_path_is_permission_denied() {
     let out = bin().arg("run").arg(&main).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert!(stderr.contains("PermissionDenied"), "{stderr}");
+    assert!(stderr.contains("⌁⊘"), "{stderr}");
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn read_file_with_an_absolute_path_is_permission_denied() {
     let out = bin().arg("run").arg(&main).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert!(stderr.contains("PermissionDenied"), "{stderr}");
+    assert!(stderr.contains("⌁⊘"), "{stderr}");
 }
 
 #[test]
@@ -52,15 +52,15 @@ fn a_denied_filesystem_access_is_catchable_by_the_existing_mechanism() {
     let main = dir.write(
         "main",
         "result \u{2254} \u{260a} (⌁↓⌬(\u{22}/etc/passwd\u{22})) \u{3bb}(e) \u{2192} \u{27e1} e {\n  \
-         Failure(tag, msg) \u{2192} tag\n  \u{27e2} DivisionByZero \u{2192} \u{22}div0\u{22}\n  \
-         \u{27e2} NonExhaustiveMatch \u{2192} \u{22}nem\u{22}\n  \
-         \u{27e2} InvalidOperation(m) \u{2192} m\n  \u{27e2} IntegerOverflow \u{2192} \u{22}overflow\u{22}\n  \
+         ☇(tag, msg) \u{2192} tag\n  \u{27e2} ☇÷ \u{2192} \u{22}div0\u{22}\n  \
+         \u{27e2} ☇⟡ \u{2192} \u{22}nem\u{22}\n  \
+         \u{27e2} ☇∄(m) \u{2192} m\n  \u{27e2} ☇⟁ \u{2192} \u{22}overflow\u{22}\n  \
          \u{27e2} _ \u{2192} \u{22}other\u{22}\n}\n\u{2767}\n",
     );
     let out = bin().arg("run").arg(&main).output().unwrap();
     assert!(out.status.success(), "{out:?}");
     let stdout = String::from_utf8(out.stdout).unwrap();
-    assert!(stdout.contains("PermissionDenied"), "{stdout}");
+    assert!(stdout.contains("⌁⊘"), "{stdout}");
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn read_file_that_does_not_exist_is_an_io_error_not_a_crash() {
     let out = bin().arg("run").arg(&main).output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert!(stderr.contains("IOError"), "{stderr}");
+    assert!(stderr.contains("⌁⌬"), "{stderr}");
 }
 
 #[test]
@@ -127,7 +127,7 @@ fn a_real_os_permission_error_reads_as_permission_denied_end_to_end() {
     std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o644)).unwrap();
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert!(stderr.contains("PermissionDenied"), "{stderr}");
+    assert!(stderr.contains("⌁⊘"), "{stderr}");
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn directory_listing_cannot_escape_the_root() {
     let src = "a \u{2254} \u{2301}\u{2193}\u{2302}(\u{22}..\u{22})\n\u{2767}\n";
     let out = run_in(tree.root(), src);
     assert_eq!(out.status.code(), Some(1), "{out:?}");
-    assert!(String::from_utf8_lossy(&out.stderr).contains("PermissionDenied"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("⌁⊘"));
 }
 
 #[test]

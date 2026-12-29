@@ -61,7 +61,7 @@ fn a_symlink_pointing_outside_the_project_root_is_rejected() {
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert!(stderr.contains("PermissionDenied"), "{stderr}");
+    assert!(stderr.contains("⌁⊘"), "{stderr}");
 }
 
 #[test]
@@ -85,5 +85,5 @@ fn a_symlinked_directory_escape_is_rejected_for_a_nested_path() {
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert!(stderr.contains("PermissionDenied"), "{stderr}");
+    assert!(stderr.contains("⌁⊘"), "{stderr}");
 }

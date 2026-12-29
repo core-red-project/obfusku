@@ -287,6 +287,11 @@ canon spells `List`/`Optional` — with short symbolic tags rather than
 English words — since a mixed surface (canon symbolic, user-code
 English) is legible but not the ideal this document argues for.
 
+`ADR-044` carries this through: a built-in type is written with the glyph its
+values already carry (`[t] ⊘ ⦰ ✓ ⍬ ⍭ ⧈ ˚ ☈`), and the built-in errors are
+`☇ ☇÷ ☇⟁ ☇⟡ ☇∄`. The English names in this section and in the signatures
+below name the concepts, not source spellings.
+
 ---
 
 ## 7. Flow family: `Match`, and what doesn't need its own glyph
@@ -578,6 +583,12 @@ shifts; `⊥`/`⊤` min/max for any ordered type; `Real` `√ ⌊ ⌃ ⌾ ℯ �
 (readLine) can correctly predict that `⌁↓⌬` reads *from a file* and
 `⌁↑⌬` writes *to a file* — both axes compose independently, exactly as
 the Binder family's mutability/export marks do.
+
+ADR-042 adds the media `⊶` (connection), `⊷` (encrypted connection) and `⊸`
+(listening port) and the direction `⇅` (send and receive, an HTTP exchange):
+`⌁⊕⊶ ⌁⊕⊷ ⌁↓⊶ ⌁↑⊶ ⌁⊖⊶ ⌁⊕⊸ ⌁↓⊸ ⌁⊖⊸ ⌁⇅`. `⊶` and `⊸` also name those types.
+
+ADR-043 adds the medium `⏵` (a program): `⌁⇅⏵` runs one to its end.
 
 Host-native failures keep using the existing tagged-failure mechanism
 (ADR-010) unchanged; this section only replaces the four natives'

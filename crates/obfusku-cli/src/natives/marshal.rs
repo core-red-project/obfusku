@@ -73,7 +73,7 @@ pub fn vec_from_list(op: &str, v: &Value) -> Result<Vec<Value>, Raised> {
 /// Its two-`Str` shape must match the checker's hard-registered `Failure`.
 #[must_use]
 pub fn failure(tag: &str, message: &str) -> Value {
-    adt("Failure", vec![str_value(tag), str_value(message)])
+    adt("☇", vec![str_value(tag), str_value(message)])
 }
 
 /// The `Failure` tag for an OS error: permission problems are a distinct,
@@ -81,9 +81,9 @@ pub fn failure(tag: &str, message: &str) -> Value {
 #[must_use]
 pub fn io_error_tag(e: &std::io::Error) -> &'static str {
     if e.kind() == std::io::ErrorKind::PermissionDenied {
-        "PermissionDenied"
+        "⌁⊘"
     } else {
-        "IOError"
+        "⌁⌬"
     }
 }
 
@@ -97,7 +97,7 @@ pub fn io_fail(op: &str, e: &std::io::Error) -> Raised {
 /// native was called with a value its scheme forbids.
 #[must_use]
 pub fn invalid(message: impl AsRef<str>) -> Raised {
-    Raised(adt("InvalidOperation", vec![str_value(message.as_ref())]))
+    Raised(adt("☇∄", vec![str_value(message.as_ref())]))
 }
 
 /// Most elements a single native will allocate on a count argument; a
@@ -178,43 +178,43 @@ pub fn bytes_type() -> Type {
 /// `List t`.
 #[must_use]
 pub fn list_of(t: Type) -> Type {
-    Type::Adt("List".to_string(), vec![t])
+    Type::Adt("⊘".to_string(), vec![t])
 }
 
 /// `Optional t`.
 #[must_use]
 pub fn optional_of(t: Type) -> Type {
-    Type::Adt("Optional".to_string(), vec![t])
+    Type::Adt("⦰".to_string(), vec![t])
 }
 
 /// `Result ok err`.
 #[must_use]
 pub fn result_of(ok: Type, err: Type) -> Type {
-    Type::Adt("Result".to_string(), vec![ok, err])
+    Type::Adt("✓".to_string(), vec![ok, err])
 }
 
 /// `Array t`.
 #[must_use]
 pub fn array_of(t: Type) -> Type {
-    Type::Adt("Array".to_string(), vec![t])
+    Type::Adt("[]".to_string(), vec![t])
 }
 
 /// `Map k v`.
 #[must_use]
 pub fn map_of(k: Type, v: Type) -> Type {
-    Type::Adt("Map".to_string(), vec![k, v])
+    Type::Adt("⍬".to_string(), vec![k, v])
 }
 
 /// `Hash k v`.
 #[must_use]
 pub fn hash_of(k: Type, v: Type) -> Type {
-    Type::Adt("Hash".to_string(), vec![k, v])
+    Type::Adt("⧈".to_string(), vec![k, v])
 }
 
 /// `Set k`.
 #[must_use]
 pub fn set_of(k: Type) -> Type {
-    Type::Adt("Set".to_string(), vec![k])
+    Type::Adt("⍭".to_string(), vec![k])
 }
 
 #[cfg(test)]
@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn a_non_list_is_invalid_operation_naming_the_op() {
         let err = vec_from_list("⟐", &Value::Int(1)).unwrap_err();
-        assert_eq!(tag_of(&err), "InvalidOperation");
+        assert_eq!(tag_of(&err), "☇∄");
         assert!(format!("{err:?}").contains("'⟐' expects a List"));
     }
 
@@ -290,9 +290,9 @@ mod tests {
         use std::io::{Error, ErrorKind};
         assert_eq!(
             io_error_tag(&Error::from(ErrorKind::PermissionDenied)),
-            "PermissionDenied"
+            "⌁⊘"
         );
-        assert_eq!(io_error_tag(&Error::from(ErrorKind::NotFound)), "IOError");
+        assert_eq!(io_error_tag(&Error::from(ErrorKind::NotFound)), "⌁⌬");
     }
 
     #[test]
@@ -303,13 +303,10 @@ mod tests {
 
     #[test]
     fn type_helpers_build_the_ambient_adts() {
-        assert_eq!(
-            list_of(Type::Int),
-            Type::Adt("List".into(), vec![Type::Int])
-        );
+        assert_eq!(list_of(Type::Int), Type::Adt("⊘".into(), vec![Type::Int]));
         assert_eq!(
             map_of(Type::Str, Type::Int),
-            Type::Adt("Map".into(), vec![Type::Str, Type::Int])
+            Type::Adt("⍬".into(), vec![Type::Str, Type::Int])
         );
         assert_eq!(unit_to(Type::Str), func(Type::Unit, Type::Str));
     }

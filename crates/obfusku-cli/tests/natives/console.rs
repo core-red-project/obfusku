@@ -31,9 +31,9 @@ fn read_line_reads_a_real_line_from_piped_stdin() {
 fn read_line_at_real_eof_raises_a_failure_catchable_by_the_existing_mechanism() {
     let f = write_temp(
         "result \u{2254} \u{260a} (⌁↓(\u{2205})) \u{3bb}(e) \u{2192} \u{27e1} e {\n  \
-         Failure(tag, msg) \u{2192} tag\n  \u{27e2} DivisionByZero \u{2192} \u{22}div0\u{22}\n  \
-         \u{27e2} NonExhaustiveMatch \u{2192} \u{22}nem\u{22}\n  \
-         \u{27e2} InvalidOperation(m) \u{2192} m\n  \u{27e2} IntegerOverflow \u{2192} \u{22}overflow\u{22}\n  \
+         ☇(tag, msg) \u{2192} tag\n  \u{27e2} ☇÷ \u{2192} \u{22}div0\u{22}\n  \
+         \u{27e2} ☇⟡ \u{2192} \u{22}nem\u{22}\n  \
+         \u{27e2} ☇∄(m) \u{2192} m\n  \u{27e2} ☇⟁ \u{2192} \u{22}overflow\u{22}\n  \
          \u{27e2} _ \u{2192} \u{22}other\u{22}\n}\n\u{2767}\n",
     );
     let mut child = bin()
@@ -50,7 +50,7 @@ fn read_line_at_real_eof_raises_a_failure_catchable_by_the_existing_mechanism() 
     let out = child.wait_with_output().unwrap();
     assert!(out.status.success(), "{out:?}");
     let stdout = String::from_utf8(out.stdout).unwrap();
-    assert!(stdout.contains("EOF"), "{stdout}");
+    assert!(stdout.contains("⌁∅"), "{stdout}");
 }
 
 #[test]
@@ -68,7 +68,7 @@ fn read_line_uncaught_eof_is_an_uncaught_exception_not_a_crash() {
     let out = child.wait_with_output().unwrap();
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();
-    assert!(stderr.contains("Failure"), "{stderr}");
+    assert!(stderr.contains("☇"), "{stderr}");
 }
 
 #[test]

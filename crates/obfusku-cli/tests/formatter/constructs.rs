@@ -110,8 +110,7 @@ fn local_function_declaration_round_trips() {
 
 #[test]
 fn raise_and_catch_round_trip() {
-    let source =
-        "result \u{2254} \u{260A} (\u{2604} DivisionByZero) \u{3bb}(e) \u{2192} 0\n\u{2767}\n";
+    let source = "result \u{2254} \u{260A} (\u{2604} ☇÷) \u{3bb}(e) \u{2192} 0\n\u{2767}\n";
     assert_behavior_preserved(source);
 }
 

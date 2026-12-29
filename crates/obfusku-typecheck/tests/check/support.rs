@@ -229,7 +229,7 @@ pub fn option_constructor_bindings() -> Vec<Binding> {
 /// not just Optional's single-parameter case.
 pub fn result_type_decl() -> TypeDecl {
     type_decl(
-        "Result",
+        "✓",
         vec!["t", "e"],
         vec![
             variant("Ok", vec![CoreType::Param("t".to_string())]),

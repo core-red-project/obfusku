@@ -38,7 +38,7 @@ const I64_MAX_EXCLUSIVE_AS_F64: f64 = 9_223_372_036_854_775_808.0;
 /// The built-in `IntegerOverflow` exception (`ADR-008`): arithmetic that
 /// leaves `i64` raises instead of wrapping, so a wrong answer is never silent.
 fn integer_overflow() -> Raised {
-    Raised(Value::adt(Rc::from("IntegerOverflow"), vec![]))
+    Raised(Value::adt(Rc::from("☇⟁"), vec![]))
 }
 
 /// §20.3's table, applied directly — no reliance on `f64 as i64`'s own
@@ -441,8 +441,8 @@ mod tests {
         let (_, values) = load();
         for r in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             match &call("\u{2198}", &values, Value::Real(r)) {
-                Err(Raised(Value::Adt(a))) => assert_eq!(&*a.tag, "InvalidOperation"),
-                other => panic!("expected InvalidOperation, got {other:?}"),
+                Err(Raised(Value::Adt(a))) => assert_eq!(&*a.tag, "☇∄"),
+                other => panic!("expected ☇∄, got {other:?}"),
             }
         }
     }
@@ -452,8 +452,8 @@ mod tests {
         let (_, values) = load();
         for r in [1e30, -1e30, I64_MAX_EXCLUSIVE_AS_F64, I64_MIN_AS_F64 * 1.1] {
             match &call("\u{2198}", &values, Value::Real(r)) {
-                Err(Raised(Value::Adt(a))) => assert_eq!(&*a.tag, "IntegerOverflow"),
-                other => panic!("expected IntegerOverflow, got {other:?}"),
+                Err(Raised(Value::Adt(a))) => assert_eq!(&*a.tag, "☇⟁"),
+                other => panic!("expected ☇⟁, got {other:?}"),
             }
         }
     }

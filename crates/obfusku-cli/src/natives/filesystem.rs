@@ -95,7 +95,7 @@ fn within(root: &Path, op: &str, v: &Value) -> Result<PathBuf, Raised> {
     let path = str_arg(op, v)?;
     resolve_within_root(root, path).ok_or_else(|| {
         Raised(failure(
-            "PermissionDenied",
+            "⌁⊘",
             &format!("{op}: '{path}' is outside the allowed root"),
         ))
     })
@@ -113,7 +113,7 @@ fn writable(root: &Path, op: &str, v: &Value) -> Result<PathBuf, Raised> {
     // The canonical form catches a link pointing at one of them.
     if protected(&path) || path.canonicalize().is_ok_and(|real| protected(&real)) {
         return Err(Raised(failure(
-            "PermissionDenied",
+            "⌁⊘",
             &format!("{op}: a program may not change its manifest or lock file"),
         )));
     }
@@ -257,7 +257,7 @@ pub fn load(root: &Rc<PathBuf>) -> Natives {
             // Removing the root would delete the sandbox the program runs in.
             if path == *tree_root {
                 return Err(Raised(failure(
-                    "PermissionDenied",
+                    "⌁⊘",
                     "⌁⊖⌂: the project root itself cannot be removed",
                 )));
             }
@@ -346,7 +346,7 @@ mod tests {
                 Value::Str(s) => s.to_string(),
                 other => panic!("{other:?}"),
             },
-            other => panic!("expected a Failure, got {other:?}"),
+            other => panic!("expected a ☇, got {other:?}"),
         }
     }
 
@@ -456,7 +456,7 @@ mod tests {
     fn the_root_itself_cannot_be_removed() {
         let s = Scratch::new();
         let n = fs(s.root());
-        assert_eq!(failure_tag(&call(&n, "⌁⊖⌂", &["."])), "PermissionDenied");
+        assert_eq!(failure_tag(&call(&n, "⌁⊖⌂", &["."])), "⌁⊘");
         assert!(s.root().is_dir());
     }
 
@@ -479,12 +479,9 @@ mod tests {
         assert!(!s.root().join("b.txt").exists());
         assert_eq!(
             failure_tag(&call(&n, "⌁⧉⌬", &["a.txt", "../out.txt"])),
-            "PermissionDenied"
+            "⌁⊘"
         );
-        assert_eq!(
-            failure_tag(&call(&n, "⌁⇄⌬", &["../in.txt", "z.txt"])),
-            "PermissionDenied"
-        );
+        assert_eq!(failure_tag(&call(&n, "⌁⇄⌬", &["../in.txt", "z.txt"])), "⌁⊘");
     }
 
     #[test]
@@ -555,11 +552,7 @@ mod tests {
             "⌁↓⌭",
             "⌁⊖⌂",
         ] {
-            assert_eq!(
-                failure_tag(&call(&n, name, &["../x"])),
-                "PermissionDenied",
-                "{name}"
-            );
+            assert_eq!(failure_tag(&call(&n, name, &["../x"])), "⌁⊘", "{name}");
         }
     }
 }

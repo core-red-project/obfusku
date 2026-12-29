@@ -115,7 +115,7 @@ impl Drop for TempTree {
     }
 }
 
-pub const ARGS_PROGRAM: &str = "\u{3BB}first(xs: List \u{25B7} \u{2318}): \u{2318} \u{2192} \
+pub const ARGS_PROGRAM: &str = "\u{3BB}first(xs: ⊘ \u{25B7} \u{2318}): \u{2318} \u{2192} \
     \u{27E1} xs {\n  \u{2298} \u{2192} \u{22}none\u{22}\n  \u{27E2} \u{205D}(h, tl) \u{2192} h\n}\n\
     shown \u{2254} \u{2301}\u{2191}(first(\u{2301}\u{2193}\u{2325}(\u{2205})))\n\
     result \u{2254} 1\n\u{2767}\n";

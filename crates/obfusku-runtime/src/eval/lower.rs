@@ -4,8 +4,9 @@
 //! above them like a stack, so a call's arguments are always the topmost
 //! registers and can become the callee's frame.
 
-use super::code::{ArrayOp, Cmp, GroupProto, Op, Proto, Reg, Table};
-use crate::ir::{Arm, Member, Node, Pat, Source};
+use super::code::{ArrayOp, Cmp, GroupProto, Inlined, Op, Proto, Reg, Table};
+use super::watch::{At, Var};
+use crate::ir::{Arm, Member, Names, Node, Pat, Source};
 use crate::value::Value;
 use crate::variants::FieldCache;
 use obfusku_core::ast::{BinOp, UnOp};
@@ -13,11 +14,22 @@ use obfusku_diagnostics::Span;
 use std::rc::Rc;
 
 /// Lowers a top-level expression.
-pub(super) fn lower(node: &Node) -> Rc<Proto> {
-    function(Rc::from("λ"), 0, slots_needed(node), node, &[])
+pub(super) fn lower(node: &Node, at: Span) -> Rc<Proto> {
+    let names = Names {
+        span: at,
+        ..Names::default()
+    };
+    function(Rc::from("λ"), 0, slots_needed(node), node, &[], &names)
 }
 
-fn function(name: Rc<str>, arity: u32, slots: u32, body: &Node, siblings: &[u32]) -> Rc<Proto> {
+fn function(
+    name: Rc<str>,
+    arity: u32,
+    slots: u32,
+    body: &Node,
+    siblings: &[u32],
+    names: &Names,
+) -> Rc<Proto> {
     let mut f = Lowerer {
         proto: Proto {
             name,
@@ -35,21 +47,42 @@ fn function(name: Rc<str>, arity: u32, slots: u32, body: &Node, siblings: &[u32]
             fields: Vec::new(),
             updates: Vec::new(),
             table: None,
+            vars: Vec::new(),
+            inlined: Vec::new(),
         },
+        here: names.span,
         top: slots.max(arity),
         siblings: siblings.to_vec(),
         unboxed: Vec::new(),
         loops: Vec::new(),
     };
+    for (slot, param) in (0..).zip(&names.params) {
+        f.proto.vars.push(Var {
+            name: Rc::clone(param),
+            at: At::Register(slot),
+            from: 0,
+            to: u32::MAX,
+        });
+    }
+    for (index, captured) in (0..).zip(&names.captures) {
+        f.proto.vars.push(Var {
+            name: Rc::clone(captured),
+            at: At::Captured(index),
+            from: 0,
+            to: u32::MAX,
+        });
+    }
     f.tail(body);
-    super::last_use::take_dead_moves(&mut f.proto);
+    if !super::watch::is_keeping() {
+        super::last_use::take_dead_moves(&mut f.proto);
+    }
     Rc::new(f.proto)
 }
 
 /// The function an interface method is: it looks its implementation up by
 /// its first argument and tail calls it.
 pub(super) fn dispatcher(name: Rc<str>, table: Rc<Table>) -> Rc<Proto> {
-    let mut proto = function(name, 1, 1, &Node::Lit(Value::Unit), &[]);
+    let mut proto = function(name, 1, 1, &Node::Lit(Value::Unit), &[], &Names::default());
     if let Some(p) = Rc::get_mut(&mut proto) {
         p.registers = 2;
         p.code = vec![Op::Dispatch, Op::TailCall { base: 0, argc: 1 }];
@@ -171,11 +204,18 @@ struct Lowerer {
     unboxed: Vec<Reg>,
     /// `(slot, first instruction)` of each enclosing loop.
     loops: Vec<(Reg, u32)>,
+    /// What instructions without a place of their own are attributed to.
+    here: Span,
 }
 
 impl Lowerer {
     fn emit(&mut self, op: Op, span: Span) -> usize {
         self.proto.code.push(op);
+        let span = if span == Span::default() {
+            self.here
+        } else {
+            span
+        };
         self.proto.spans.push(span);
         self.proto.code.len() - 1
     }
@@ -252,6 +292,34 @@ impl Lowerer {
         base
     }
 
+    /// Runs `inner` with `name` visible in `register`.
+    fn naming(&mut self, name: &Rc<str>, register: Reg, inner: impl FnOnce(&mut Self)) {
+        let var = self.proto.vars.len();
+        self.proto.vars.push(Var {
+            name: Rc::clone(name),
+            at: At::Register(register),
+            from: self.proto.code.len() as u32,
+            to: u32::MAX,
+        });
+        inner(self);
+        self.proto.vars[var].to = self.proto.code.len() as u32;
+    }
+
+    /// Runs `inner` as the body of the function `name`, written at `at` and
+    /// copied over `call`.
+    fn copied(&mut self, name: &Rc<str>, call: Span, at: Span, inner: impl FnOnce(&mut Self)) {
+        let outer = std::mem::replace(&mut self.here, at);
+        let from = self.proto.code.len() as u32;
+        inner(self);
+        self.proto.inlined.push(Inlined {
+            from,
+            to: self.proto.code.len() as u32,
+            name: Rc::clone(name),
+            call,
+        });
+        self.here = outer;
+    }
+
     /// Code leaving the value of `node` in `dst`.
     fn value(&mut self, node: &Node, dst: Reg) {
         let mark = self.top;
@@ -295,8 +363,9 @@ impl Lowerer {
                 captures,
                 body,
                 name,
+                names,
             } => {
-                let child = function(Rc::clone(name), *arity, *slots, body, &[]);
+                let child = function(Rc::clone(name), *arity, *slots, body, &[], names);
                 self.proto.children.push((child, captures.clone()));
                 let child = self.proto.children.len() as u32 - 1;
                 self.op(Op::Closure { dst, child });
@@ -436,6 +505,12 @@ impl Lowerer {
             Node::Match { .. } | Node::Catch { .. } | Node::Let { .. } | Node::LetRec { .. } => {
                 self.block(node, Some(dst));
             }
+            Node::Inlined {
+                name,
+                call,
+                at,
+                body,
+            } => self.copied(name, *call, *at, |f| f.value(body, dst)),
         }
         self.top = mark;
     }
@@ -445,6 +520,12 @@ impl Lowerer {
         let mark = self.top;
         match node {
             Node::Apply { func, args } => self.apply(func, args, None),
+            Node::Inlined {
+                name,
+                call,
+                at,
+                body,
+            } => self.copied(name, *call, *at, |f| f.tail(body)),
             Node::Match { .. } | Node::Catch { .. } | Node::Let { .. } | Node::LetRec { .. } => {
                 self.block(node, None);
             }
@@ -467,12 +548,19 @@ impl Lowerer {
     /// The forms that continue with a sub-expression.
     fn block(&mut self, node: &Node, dst: Option<Reg>) {
         match node {
-            Node::Let { slot, value, body } => {
+            Node::Let {
+                slot,
+                name,
+                span,
+                value,
+                body,
+            } => {
+                self.here = *span;
                 match &**value {
                     Node::MutCell(initial) if !escapes(body, *slot) => {
                         self.value(initial, *slot);
                         self.unboxed.push(*slot);
-                        self.into(body, dst);
+                        self.naming(name, *slot, |f| f.into(body, dst));
                         self.unboxed.pop();
                         return;
                     }
@@ -486,7 +574,7 @@ impl Lowerer {
                     }
                     _ => self.value(value, *slot),
                 }
-                self.into(body, dst);
+                self.naming(name, *slot, |f| f.into(body, dst));
             }
             Node::LetRec {
                 slot,
@@ -500,6 +588,7 @@ impl Lowerer {
             Node::Catch {
                 body,
                 slot,
+                name,
                 handler,
             } => {
                 let guard = self.op(Op::Handler { slot: *slot, to: 0 });
@@ -515,7 +604,7 @@ impl Lowerer {
                     None
                 };
                 self.land(guard);
-                self.into(handler, dst);
+                self.naming(name, *slot, |f| f.into(handler, dst));
                 if let Some(done) = done {
                     self.land(done);
                 }
@@ -529,7 +618,10 @@ impl Lowerer {
         let arities: Vec<u32> = members.iter().map(|m| m.arity).collect();
         let protos = members
             .iter()
-            .map(|m| function(Rc::clone(&m.name), m.arity, m.slots, &m.body, &arities))
+            .map(|m| {
+                let name = Rc::clone(&m.name);
+                function(name, m.arity, m.slots, &m.body, &arities, &m.names)
+            })
             .collect();
         self.proto.groups.push(GroupProto {
             members: protos,
@@ -560,7 +652,21 @@ impl Lowerer {
             let mut failures = Vec::new();
             let mut next = arm.slot;
             self.pattern(&arm.pattern, src, &mut next, &mut failures);
+            let from = self.proto.code.len() as u32;
+            let first = self.proto.vars.len();
+            for (register, name) in (arm.slot..).zip(&arm.names) {
+                self.proto.vars.push(Var {
+                    name: Rc::clone(name),
+                    at: At::Register(register),
+                    from,
+                    to: u32::MAX,
+                });
+            }
             self.into(&arm.result, dst);
+            let to = self.proto.code.len() as u32;
+            for var in &mut self.proto.vars[first..first + arm.names.len()] {
+                var.to = to;
+            }
             if dst.is_some() {
                 done.push(self.op(Op::Jump { to: 0 }));
             }

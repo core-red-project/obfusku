@@ -237,28 +237,18 @@ mod tests {
             (BinOp::Div, i64::MIN, -1),
             (BinOp::Mod, i64::MIN, -1),
         ] {
-            assert_eq!(
-                raised_tag(&bin(op, int(a), int(b))),
-                "IntegerOverflow",
-                "{op:?}"
-            );
+            assert_eq!(raised_tag(&bin(op, int(a), int(b))), "☇⟁", "{op:?}");
         }
         assert_eq!(
             raised_tag(&eval_unop(UnOp::Neg, &int(i64::MIN), Span::default())),
-            "IntegerOverflow"
+            "☇⟁"
         );
     }
 
     #[test]
     fn division_and_remainder_by_zero_raise_division_by_zero() {
-        assert_eq!(
-            raised_tag(&bin(BinOp::Div, int(1), int(0))),
-            "DivisionByZero"
-        );
-        assert_eq!(
-            raised_tag(&bin(BinOp::Mod, int(1), int(0))),
-            "DivisionByZero"
-        );
+        assert_eq!(raised_tag(&bin(BinOp::Div, int(1), int(0))), "☇÷");
+        assert_eq!(raised_tag(&bin(BinOp::Mod, int(1), int(0))), "☇÷");
     }
 
     #[test]
@@ -332,13 +322,10 @@ mod tests {
 
     #[test]
     fn an_operand_pair_the_checker_would_reject_is_reported_not_panicked_on() {
-        assert_eq!(
-            raised_tag(&bin(BinOp::Add, int(1), Value::Unit)),
-            "InvalidOperation"
-        );
+        assert_eq!(raised_tag(&bin(BinOp::Add, int(1), Value::Unit)), "☇∄");
         assert_eq!(
             raised_tag(&eval_unop(UnOp::Not, &int(1), Span::default())),
-            "InvalidOperation"
+            "☇∄"
         );
     }
 }

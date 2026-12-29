@@ -279,13 +279,13 @@ fn function_typed_return_needs_explicit_parens_not_ambiguous_with_the_declaratio
 #[test]
 fn type_application_parses_and_binds_tighter_than_function_type() {
     // g: Array ▷ Int → Int == (Array ▷ Int) → Int, per §9's own example.
-    let module = parse_ok("Array t ≔ { Empty }\nλg(x: Array ▷ ⟁): ⟁ → 1\n❧");
+    let module = parse_ok("Array t ≔ { Empty }\nλg(x: [⟁]): ⟁ → 1\n❧");
     let Declaration::Function(fd) = &module.declarations[1] else {
         panic!("expected a Function declaration")
     };
     match &fd.params[0].ty {
         TypeRef::Apply(lhs, rhs, _) => {
-            assert!(matches!(**lhs, TypeRef::Named(ref n, _) if n == "Array"));
+            assert!(matches!(**lhs, TypeRef::Named(ref n, _) if n == "[]"));
             assert!(matches!(**rhs, TypeRef::Base(BaseType::Int, _)));
         }
         other => panic!("expected a TypeApplication, got {other:?}"),

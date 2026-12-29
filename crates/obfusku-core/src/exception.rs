@@ -14,13 +14,8 @@
 ///
 /// The order is observable: it is the generated ordering of the type
 /// (`ADR-025`), so an exception sorts by its position here.
-pub const BUILTIN_EXCEPTIONS: [(&str, usize); 5] = [
-    ("DivisionByZero", 0),
-    ("NonExhaustiveMatch", 0),
-    ("InvalidOperation", 1),
-    ("Failure", 2),
-    ("IntegerOverflow", 0),
-];
+pub const BUILTIN_EXCEPTIONS: [(&str, usize); 5] =
+    [("☇÷", 0), ("☇⟡", 0), ("☇∄", 1), ("☇", 2), ("☇⟁", 0)];
 
 #[cfg(test)]
 mod tests {
@@ -42,8 +37,8 @@ mod tests {
                 .find(|(t, _)| *t == tag)
                 .map(|(_, a)| *a)
         };
-        assert_eq!(arity("DivisionByZero"), Some(0));
-        assert_eq!(arity("IntegerOverflow"), Some(0));
-        assert_eq!(arity("InvalidOperation"), Some(1));
+        assert_eq!(arity("☇÷"), Some(0));
+        assert_eq!(arity("☇⟁"), Some(0));
+        assert_eq!(arity("☇∄"), Some(1));
     }
 }

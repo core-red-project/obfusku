@@ -13,13 +13,7 @@ use std::collections::HashMap;
 ///
 /// Desugaring synthesizes them into *every* module (`SEMANTIC_CORE.md` §15), so
 /// re-exporting them would make each importer collide with its own copy.
-pub(crate) const BUILTIN_EXPORTS: [&str; 5] = [
-    "DivisionByZero",
-    "NonExhaustiveMatch",
-    "InvalidOperation",
-    "Failure",
-    "IntegerOverflow",
-];
+pub(crate) const BUILTIN_EXPORTS: [&str; 5] = ["☇÷", "☇⟡", "☇∄", "☇", "☇⟁"];
 
 fn is_builtin(name: &str) -> bool {
     BUILTIN_EXPORTS.contains(&name)
@@ -100,12 +94,12 @@ mod tests {
         let evaluated = vec![
             ("a".to_string(), true, Value::Int(1)),
             ("b".to_string(), false, Value::Int(2)),
-            ("Failure".to_string(), true, Value::Unit),
+            ("☇".to_string(), true, Value::Unit),
         ];
         let only = export_values(evaluated.clone(), true);
         assert_eq!(only.keys().collect::<Vec<_>>(), ["a"]);
         let all = export_values(evaluated, false);
-        assert!(all.contains_key("b") && !all.contains_key("Failure"));
+        assert!(all.contains_key("b") && !all.contains_key("☇"));
     }
 
     #[test]

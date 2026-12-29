@@ -9,7 +9,7 @@
 
 λlookup(key: ⌘): ⟁ → ☄ NotFound(key)
 
-λdescribe(e: Exception): ⌘ → ⟡ e {
+λdescribe(e: ☈): ⌘ → ⟡ e {
   NotFound(k) → "missing " ✚ k
   ⟢ OutOfRange(lo, hi) → "range " ✚ ⍕(lo) ✚ ".." ✚ ⍕(hi)
   ⟢ _ → "other"

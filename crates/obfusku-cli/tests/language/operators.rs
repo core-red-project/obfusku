@@ -55,11 +55,7 @@ fn and_short_circuits_end_to_end_the_second_operand_never_runs() {
 #[test]
 fn and_does_not_short_circuit_when_the_left_side_is_true() {
     let diags = run_err("result ≔ ◉ ∧ ((1 ÷ 0) ≡ 1)\n❧");
-    assert!(
-        diags[0].message.contains("DivisionByZero"),
-        "{}",
-        diags[0].message
-    );
+    assert!(diags[0].message.contains("☇÷"), "{}", diags[0].message);
 }
 
 #[test]
@@ -71,21 +67,13 @@ fn or_short_circuits_end_to_end_the_second_operand_never_runs() {
 #[test]
 fn or_does_not_short_circuit_when_the_left_side_is_false() {
     let diags = run_err("result ≔ ◎ ∨ ((1 ÷ 0) ≡ 1)\n❧");
-    assert!(
-        diags[0].message.contains("DivisionByZero"),
-        "{}",
-        diags[0].message
-    );
+    assert!(diags[0].message.contains("☇÷"), "{}", diags[0].message);
 }
 
 #[test]
 fn division_by_zero_end_to_end() {
     let diags = run_err("result ≔ 1 ÷ 0\n❧");
-    assert!(
-        diags[0].message.contains("DivisionByZero"),
-        "{}",
-        diags[0].message
-    );
+    assert!(diags[0].message.contains("☇÷"), "{}", diags[0].message);
 }
 
 #[test]
@@ -122,13 +110,13 @@ fn arithmetic_composes_with_functions_and_letrec_end_to_end() {
 
 #[test]
 fn raise_and_catch_round_trip_end_to_end() {
-    let v = run_ok("result ≔ ☊ (☄ DivisionByZero) λ(e) → 42\n❧");
+    let v = run_ok("result ≔ ☊ (☄ ☇÷) λ(e) → 42\n❧");
     assert_eq!(as_int(v), 42);
 }
 
 #[test]
 fn uncaught_raise_end_to_end() {
-    let diags = run_err("result ≔ ☄ DivisionByZero\n❧");
+    let diags = run_err("result ≔ ☄ ☇÷\n❧");
     assert!(!diags.is_empty());
 }
 
@@ -149,7 +137,7 @@ fn raise_is_rejected_when_the_operand_is_not_an_exception() {
 #[test]
 fn catch_handler_receives_the_raised_exception_value() {
     // Match the caught Exception by tag inside the handler.
-    let source = "result ≔ ☊ (☄ Failure(\"oops\", \"bad\")) λ(e) → ⟡ e {\n  Failure(tag, msg) → tag\n  ⟢ DivisionByZero → \"div0\"\n  ⟢ NonExhaustiveMatch → \"nem\"\n  ⟢ InvalidOperation(m) → m\n  ⟢ IntegerOverflow → \"overflow\"\n  ⟢ _ → \"other\"\n}\n❧";
+    let source = "result ≔ ☊ (☄ ☇(\"oops\", \"bad\")) λ(e) → ⟡ e {\n  ☇(tag, msg) → tag\n  ⟢ ☇÷ → \"div0\"\n  ⟢ ☇⟡ → \"nem\"\n  ⟢ ☇∄(m) → m\n  ⟢ ☇⟁ → \"overflow\"\n  ⟢ _ → \"other\"\n}\n❧";
     let v = run_ok(source);
     assert!(matches!(v, Value::Str(ref s) if &**s == "oops"));
 }

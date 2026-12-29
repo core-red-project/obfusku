@@ -1,7 +1,7 @@
 //! Running a whole module: the crate's entry points.
 
 use crate::eval::{self, TraceFrame};
-use crate::ir::{Compiler, GlobalCell, Globals};
+use crate::ir::{Compiler, GlobalCell, Globals, Template};
 use crate::value::Value;
 use crate::variants;
 use obfusku_core::ast::{Binding, BindingGroup, Expr, Module};
@@ -85,6 +85,27 @@ fn evaluate_binding(globals: &mut Globals, binding: &Binding) -> Result<Value, F
     eval::eval_top(&node, binding.span).map_err(fault)
 }
 
+/// Gives a template to each member of a group that can have one, going round
+/// again while one more member's callees gained theirs.
+fn allow_inlining(members: &[Binding], cells: &[Rc<GlobalCell>], globals: &Globals) {
+    let pending: Vec<&str> = members.iter().map(|b| b.name.as_str()).collect();
+    let mut waiting: Vec<_> = members.iter().zip(cells).collect();
+    loop {
+        let before = waiting.len();
+        waiting.retain(|(binding, cell)| {
+            let template = Template::of(&binding.name, &binding.value, globals, &pending);
+            let Some(template) = template else {
+                return true;
+            };
+            cell.allow_inlining(template);
+            false
+        });
+        if waiting.len() == before {
+            return;
+        }
+    }
+}
+
 /// Runs the module's binding groups in order.
 ///
 /// A plain `Let` is evaluated and then published under its name. A recursive
@@ -109,10 +130,11 @@ fn run_module(
         match group {
             BindingGroup::Let(binding) => {
                 let value = evaluate_binding(&mut globals, binding)?;
-                globals.insert(
-                    binding.name.clone(),
-                    GlobalCell::new(&binding.name, Some(value.clone())),
-                );
+                let cell = GlobalCell::new(&binding.name, Some(value.clone()));
+                if let Some(template) = Template::of(&binding.name, &binding.value, &globals, &[]) {
+                    cell.allow_inlining(template);
+                }
+                globals.insert(binding.name.clone(), cell);
                 last = value.clone();
                 all.push((binding.name.clone(), binding.is_exported, value));
             }
@@ -156,6 +178,8 @@ fn run_module(
                         cell
                     })
                     .collect();
+                // Before any member is compiled, as they call each other.
+                allow_inlining(members, &cells, &globals);
                 for (binding, cell) in members.iter().zip(cells) {
                     let value = evaluate_binding(&mut globals, binding)?;
                     *cell.value.borrow_mut() = Some(value.clone());

@@ -107,7 +107,7 @@ fn function_type_and_type_application_annotations_work_end_to_end() {
     // A higher-order function declared with an explicit function-typed
     // parameter (parens required, per the return-type/body arrow
     // disambiguation) and Array's own TypeApplication annotation.
-    let source = "Array t ≔ { Empty ⟢ Cons(t, Array ▷ t) }\n\
+    let source = "Array t ≔ { Empty ⟢ Cons(t, [t]) }\n\
          λapplyTwice(f: (⟁ → ⟁), x: ⟁): ⟁ → f(f(x))\n\
          inc ≔ λ(n) → n\n\
          result ≔ applyTwice(inc, 5)\n❧";

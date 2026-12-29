@@ -30,7 +30,8 @@ pub mod stdlib;
 
 pub use pipeline::{
     Failure, InspectKind, ReplSession, RunResult, analyze_text, build_project, check_file,
-    check_source, fmt_source, inspect_source, run_file, run_file_with_args, run_source,
+    check_source, fmt_source, inspect_source, observe_file, run_file, run_file_with_args,
+    run_source,
 };
 pub use report::render::{
     diagnostics as render_diagnostics, diagnostics_map as render_diagnostics_map,

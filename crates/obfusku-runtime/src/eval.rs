@@ -21,10 +21,13 @@ mod last_use;
 mod lower;
 mod raise;
 mod vm;
+mod watch;
 
 pub use code::Proto;
 pub use context::{TraceFrame, set_recursion_limit, take_trace};
 pub use raise::{EvalResult, Raised};
+pub(crate) use watch::is_keeping;
+pub use watch::{Spot, Watcher, set_watcher};
 
 use crate::ir::Node;
 use crate::value::{ClosureData, Value};
@@ -55,7 +58,7 @@ pub(crate) fn implement(method: &Value, key: &str, implementation: Value) {
 
 /// Evaluates a top-level expression.
 pub fn eval(node: &Node) -> EvalResult {
-    vm::run(lower::lower(node))
+    vm::run(lower::lower(node, Span::default()))
 }
 
 /// [`eval`], converting an uncaught `raise` into a [`Diagnostic`].
@@ -64,7 +67,7 @@ pub fn eval(node: &Node) -> EvalResult {
 /// `fallback` locates the error when the raise recorded no location of its
 /// own (the enclosing top-level binding).
 pub fn eval_top(node: &Node, fallback: Span) -> Result<Value, Diagnostic> {
-    eval(node).map_err(|Raised(payload)| {
+    vm::run(lower::lower(node, fallback)).map_err(|Raised(payload)| {
         Diagnostic::error(
             format!("uncaught exception: {}", crate::ops::show(&payload)),
             take_raise_span().unwrap_or(fallback),
@@ -179,7 +182,7 @@ mod tests {
     #[test]
     fn applying_a_non_function_is_an_error_value_not_a_panic() {
         let got = run_expr(&apply(int(1), int(2)));
-        assert!(matches!(got, Err(Raised(Value::Adt(ref a))) if &*a.tag == "InvalidOperation"));
+        assert!(matches!(got, Err(Raised(Value::Adt(ref a))) if &*a.tag == "☇∄"));
     }
 
     #[test]
@@ -244,7 +247,7 @@ mod tests {
         let got = apply_value(&recurse, Value::Unit);
         set_recursion_limit(usize::MAX);
         *native.borrow_mut() = None;
-        assert!(matches!(got, Err(Raised(Value::Adt(ref a))) if &*a.tag == "InvalidOperation"));
+        assert!(matches!(got, Err(Raised(Value::Adt(ref a))) if &*a.tag == "☇∄"));
     }
 
     #[test]

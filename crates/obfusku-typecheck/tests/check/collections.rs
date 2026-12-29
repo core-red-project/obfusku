@@ -7,7 +7,7 @@ fn array_literal_infers_int_array_from_homogeneous_elements() {
     let typed = check_ok(vec![binding("xs", array_lit(vec![int(1), int(2), int(3)]))]);
     assert_eq!(
         monomorphic_type(&typed, "xs"),
-        CoreType::Adt("Array".to_string(), vec![CoreType::Int])
+        CoreType::Adt("[]".to_string(), vec![CoreType::Int])
     );
 }
 

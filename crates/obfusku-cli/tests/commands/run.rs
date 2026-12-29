@@ -100,7 +100,7 @@ fn check_surfaces_an_unreachable_arm_warning_but_still_reports_ok_and_exits_zero
 fn two_arms_of_one_constructor_with_different_nested_patterns_are_not_unreachable() {
     let f = write_temp(
         "S \u{2254} { A(\u{27c1}) \u{27e2} B(\u{27c1}) }\n\
-         \u{3bb}f(xs: List \u{25b7} S): \u{27c1} \u{2192} \u{27e1} xs {\n  \
+         \u{3bb}f(xs: ⊘ \u{25b7} S): \u{27c1} \u{2192} \u{27e1} xs {\n  \
          \u{2298} \u{2192} 0\n  \u{27e2} \u{205d}(A(n), t) \u{2192} n\n  \
          \u{27e2} \u{205d}(B(n), t) \u{2192} n\n}\nresult \u{2254} f(\u{2298})\n\u{2767}\n",
     );
@@ -161,7 +161,7 @@ fn an_uncaught_exception_reports_the_call_chain() {
 fn a_caught_exception_leaves_no_stale_trace() {
     let tree = TempTree::new();
     let src = "λdiv(a: ⟁, b: ⟁): ⟁ → a ÷ b\n\
-        safe ≔ ☊ div(1, 0) { _ → 0 }\nfail ≔ ☄ Failure(\"x\", \"y\")\nresult ≔ safe\n❧";
+        safe ≔ ☊ div(1, 0) { _ → 0 }\nfail ≔ ☄ ☇(\"x\", \"y\")\nresult ≔ safe\n❧";
     let out = run_in(tree.root(), src);
     assert_eq!(out.status.code(), Some(1));
     let stderr = String::from_utf8(out.stderr).unwrap();

@@ -228,15 +228,9 @@ mod tests {
 
     #[test]
     fn exception_may_be_extended_but_not_its_variants_redeclared() {
-        let extend = [
-            decl("Exception", &["Timeout"], 0),
-            decl("Exception", &["Disk"], 5),
-        ];
+        let extend = [decl("☈", &["Timeout"], 0), decl("☈", &["Disk"], 5)];
         assert!(reject_type_clashes(&extend).is_ok());
-        let clash = [
-            decl("Exception", &["Timeout"], 0),
-            decl("Exception", &["Timeout"], 5),
-        ];
+        let clash = [decl("☈", &["Timeout"], 0), decl("☈", &["Timeout"], 5)];
         assert!(reject_type_clashes(&clash).is_err());
     }
 }

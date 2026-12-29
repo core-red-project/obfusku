@@ -9,6 +9,7 @@ use super::arith::{eval_binop, eval_unop};
 use super::code::{ArrayOp, Cmp, Op, Proto, Reg, Source};
 use super::context::{self, TraceFrame, mark_raise};
 use super::raise::{EvalResult, Raised, err_value, limit_error, non_exhaustive_match};
+use super::watch;
 use crate::persistent::PVec;
 use crate::value::{ClosureData, Group, NativeFn, Value};
 use obfusku_core::ast::BinOp;
@@ -27,12 +28,12 @@ const MAX_NATIVE_NESTING: usize = if cfg!(debug_assertions) {
     20_000
 };
 
-struct Frame {
-    proto: Rc<Proto>,
-    pc: usize,
+pub(super) struct Frame {
+    pub(super) proto: Rc<Proto>,
+    pub(super) pc: usize,
     /// Where register 0 is in the value stack.
-    base: usize,
-    captured: Rc<[Value]>,
+    pub(super) base: usize,
+    pub(super) captured: Rc<[Value]>,
     group: Option<Rc<Group>>,
     /// Where the caller wants the result.
     dst: usize,
@@ -40,7 +41,7 @@ struct Frame {
     /// boxed slice keeps the frame small, which every call moves.
     then: Box<[Value]>,
     /// The call's location, for traces; `None` for an entry frame.
-    call_site: Option<Span>,
+    pub(super) call_site: Option<Span>,
 }
 
 struct Handler {
@@ -50,9 +51,9 @@ struct Handler {
 }
 
 #[derive(Default)]
-struct Vm {
-    stack: Vec<Value>,
-    callers: Vec<Frame>,
+pub(super) struct Vm {
+    pub(super) stack: Vec<Value>,
+    pub(super) callers: Vec<Frame>,
     handlers: Vec<Handler>,
     limit: usize,
     /// Frames of the loops around the native that started this one.
@@ -73,6 +74,24 @@ fn with_vm(f: impl FnOnce(&mut Vm) -> EvalResult) -> EvalResult {
     vm.handlers.clear();
     POOL.with(|p| p.borrow_mut().push(vm));
     out
+}
+
+/// What one frame adds to a trace: the functions copied around the
+/// instruction it is at, then its own call.
+fn frames_of(f: &Frame) -> impl Iterator<Item = TraceFrame> {
+    let pc = f.pc.saturating_sub(1) as u32;
+    let copied = f.proto.inlined.iter();
+    let copied = copied.filter(move |i| i.from <= pc && pc < i.to);
+    let own = f.call_site.map(|call_site| TraceFrame {
+        function: Rc::clone(&f.proto.name),
+        call_site,
+    });
+    copied
+        .map(|i| TraceFrame {
+            function: Rc::clone(&i.name),
+            call_site: i.call,
+        })
+        .chain(own)
 }
 
 fn entry(proto: Rc<Proto>, captured: Rc<[Value]>, group: Option<Rc<Group>>) -> Frame {
@@ -259,19 +278,19 @@ fn call_native(f: &NativeFn, args: &mut [Value], depth: usize, span: Span) -> Ev
 impl Vm {
     fn execute(&mut self, mut f: Frame) -> EvalResult {
         loop {
-            match self.step(&mut f) {
+            let ran = if watch::is_watching() {
+                self.step::<true>(&mut f)
+            } else {
+                self.step::<false>(&mut f)
+            };
+            match ran {
                 Ok(v) => return Ok(v),
                 Err(Raised(payload)) => {
                     let handled = self.handlers.pop();
                     context::record_trace(
                         std::iter::once(&f)
                             .chain(self.callers.iter().rev())
-                            .filter_map(|f| {
-                                f.call_site.map(|call_site| TraceFrame {
-                                    function: Rc::clone(&f.proto.name),
-                                    call_site,
-                                })
-                            }),
+                            .flat_map(frames_of),
                     );
                     let Some(handler) = handled else {
                         return Err(Raised(payload));
@@ -291,7 +310,7 @@ impl Vm {
     }
 
     /// Frames in use, this one included, plus those of the natives around.
-    fn depth(&self) -> usize {
+    pub(super) fn depth(&self) -> usize {
         self.outer + self.callers.len() + 1
     }
 
@@ -556,8 +575,11 @@ impl Vm {
     }
 
     /// Runs from `f` until the entry frame returns or something is raised.
-    fn step(&mut self, f: &mut Frame) -> EvalResult {
+    fn step<const WATCHED: bool>(&mut self, f: &mut Frame) -> EvalResult {
         loop {
+            if WATCHED {
+                watch::notify(self, f);
+            }
             let op = f.proto.code[f.pc];
             f.pc += 1;
             match op {

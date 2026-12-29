@@ -212,7 +212,7 @@ fn mutread_unwraps_cell_to_its_element_type() {
         binding("x", mutcell(int(5))),
         binding("y", mutread(var("x"))),
     ]);
-    // y : Int, NOT Cell<Int> — reading actually removes the Cell wrapper
+    // y : Int, NOT ˚<Int> — reading actually removes the Cell wrapper
     // rather than behaving as an ordinary alias/reassignment of x.
     assert_eq!(monomorphic_type(&typed, "y"), CoreType::Int);
 }
@@ -313,16 +313,16 @@ fn function_wrapping_mutation_is_monomorphic_not_polymorphic() {
 
 #[test]
 fn cell_of_int_and_cell_of_string_do_not_unify() {
-    // Direct structural test: Cell<Int> is not compatible with
-    // Cell<String> as an argument to MutRebind — no covariance,
+    // Direct structural test: ˚<Int> is not compatible with
+    // ˚<String> as an argument to MutRebind — no covariance,
     // contravariance, or coercion lets this through.
     let bindings = vec![
-        binding("outer", mutcell(mutcell(int(5)))), // outer : Cell<Cell<Int>>
+        binding("outer", mutcell(mutcell(int(5)))), // outer : ˚<˚<Int>>
         binding("bad", mutrebind(var("outer"), mutcell(string("x")))),
     ];
     let ds = check_err(bindings);
     assert!(
-        describe(&ds).contains("cell holds Cell<Int>, but the new value has type Cell<String>"),
+        describe(&ds).contains("cell holds ˚<Int>, but the new value has type ˚<String>"),
         "{}",
         describe(&ds)
     );
@@ -330,7 +330,7 @@ fn cell_of_int_and_cell_of_string_do_not_unify() {
 
 #[test]
 fn cell_element_type_polymorphism_works_correctly_through_a_generalized_function() {
-    // A genuinely polymorphic function over Cell<T> (a Lambda, hence
+    // A genuinely polymorphic function over ˚<T> (a Lambda, hence
     // eligible) correctly instantiates fresh at each element type — this
     // is unification working *with* invariance, not around it: each
     // instantiation independently requires its own consistent T.

@@ -16,7 +16,8 @@
 //! every family.
 
 use super::marshal::failure;
-use crate::project::manifest::{Capabilities, FsAccess};
+use super::streams::spawn;
+use crate::project::manifest::{Capabilities, FsAccess, NetAccess, RunAccess};
 use obfusku_core::ast::{Expr, Module};
 use obfusku_diagnostics::Diagnostic;
 use obfusku_runtime::Value;
@@ -50,11 +51,14 @@ const ARGS: &[&str] = &["⌁↓⌥"];
 const CLOCK: &[&str] = &["⌁↓⧗", "⌁↓⧖", "⌁↑⧗"];
 const RANDOM: &[&str] = &["⌁↓⚀", "⌁↓⚁"];
 const EXIT: &[&str] = &["⌁↯"];
+const RUN: &[&str] = &["⌁⇅⏵"];
+const CONNECT: &[&str] = &["⌁⊕⊶", "⌁⊕⊷", "⌁↓⊶", "⌁↑⊶", "⌁⊖⊶", "⌁⇅"];
+const LISTEN: &[&str] = &["⌁⊕⊸", "⌁↓⊸", "⌁⊖⊸"];
 
 /// Native name → the family that gates it, for every denied family.
 #[must_use]
 pub fn denied(caps: &Capabilities) -> HashMap<&'static str, &'static str> {
-    let families: [(&'static str, bool, &[&'static str]); 7] = [
+    let families: [(&'static str, bool, &[&'static str]); 10] = [
         ("console", caps.has_console, CONSOLE),
         ("fs", caps.fs != FsAccess::None, FS),
         ("env", caps.has_env, ENV),
@@ -62,6 +66,9 @@ pub fn denied(caps: &Capabilities) -> HashMap<&'static str, &'static str> {
         ("clock", caps.has_clock, CLOCK),
         ("random", caps.has_random, RANDOM),
         ("exit", caps.has_exit, EXIT),
+        ("run", caps.run != RunAccess::None, RUN),
+        ("net", caps.net != NetAccess::None, CONNECT),
+        ("net = \"all\"", caps.net == NetAccess::All, LISTEN),
     ];
     let mut out = HashMap::new();
     for (family, allowed, names) in families {
@@ -88,7 +95,7 @@ fn denial(name: &str, family: &str) -> Value {
     NativeFn::value(
         name.to_string(),
         1,
-        std::rc::Rc::new(move |_| Err(Raised(failure("PermissionDenied", &message)))),
+        std::rc::Rc::new(move |_| Err(Raised(failure("⌁⊘", &message)))),
     )
 }
 
@@ -100,6 +107,18 @@ pub fn deny_natives(denied: &HashMap<&str, &str>, values: &mut HashMap<String, V
             values.insert((*name).to_string(), denial(name, family));
         }
     }
+}
+
+/// Narrows the natives to what `caps` grants: a denied family raises, and a
+/// program list limits what `⌁⇅⏵` may start.
+pub fn enforce(caps: Option<&Capabilities>, values: &mut HashMap<String, Value>) {
+    let Some(caps) = caps else {
+        return;
+    };
+    if let RunAccess::Only(programs) = &caps.run {
+        values.extend(spawn::load(Some(programs.clone())).1);
+    }
+    deny_natives(&denied(caps), values);
 }
 
 /// Entry-module uses of a denied native, as errors at the use site. A name
@@ -191,7 +210,7 @@ mod tests {
         let err = apply_value(&Value::Native(n.clone()), Value::Unit).unwrap_err();
         let text = format!("{err:?}");
         assert!(
-            text.contains("PermissionDenied") && text.contains("'env' capability"),
+            text.contains("⌁⊘") && text.contains("'env' capability"),
             "{text}"
         );
         assert!(matches!(values["other"], Value::Unit));

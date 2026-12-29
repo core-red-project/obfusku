@@ -41,7 +41,7 @@ impl fmt::Display for LineCol {
 ///
 /// Ids are issued sequentially and never invalidated: files are only added.
 /// Passing a [`SourceId`] from a *different* map is a caller bug and panics.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct SourceMap {
     files: Vec<String>,
     /// Per file, the byte offset of each line's first byte; `line_starts[i][0]`

@@ -38,7 +38,7 @@ fn int_division_by_zero_raises_a_distinctly_tagged_division_by_zero_exception() 
         ))],
     };
     let err = evaluate(&module).expect_err("expected a division-by-zero raise");
-    assert!(err.message.contains("DivisionByZero"), "{}", err.message);
+    assert!(err.message.contains("☇÷"), "{}", err.message);
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn int_modulo_by_zero_also_raises() {
         ))],
     };
     let err = evaluate(&module).expect_err("expected a division-by-zero raise");
-    assert!(err.message.contains("DivisionByZero"), "{}", err.message);
+    assert!(err.message.contains("☇÷"), "{}", err.message);
 }
 
 // ---------------------------------------------------------------------
@@ -70,8 +70,8 @@ fn assert_raises_integer_overflow(expr: Expr) {
             "bad", expr,
         ))],
     };
-    let err = evaluate(&module).expect_err("expected an IntegerOverflow raise, not success");
-    assert!(err.message.contains("IntegerOverflow"), "{}", err.message);
+    let err = evaluate(&module).expect_err("expected an ☇⟁ raise, not success");
+    assert!(err.message.contains("☇⟁"), "{}", err.message);
 }
 
 #[test]
@@ -116,8 +116,8 @@ fn division_by_zero_is_still_division_by_zero_not_integer_overflow() {
         ))],
     };
     let err = evaluate(&module).expect_err("expected a division-by-zero raise");
-    assert!(err.message.contains("DivisionByZero"), "{}", err.message);
-    assert!(!err.message.contains("IntegerOverflow"), "{}", err.message);
+    assert!(err.message.contains("☇÷"), "{}", err.message);
+    assert!(!err.message.contains("☇⟁"), "{}", err.message);
 }
 
 #[test]
@@ -130,8 +130,8 @@ fn modulo_by_zero_is_still_division_by_zero_not_integer_overflow() {
         ))],
     };
     let err = evaluate(&module).expect_err("expected a division-by-zero raise");
-    assert!(err.message.contains("DivisionByZero"), "{}", err.message);
-    assert!(!err.message.contains("IntegerOverflow"), "{}", err.message);
+    assert!(err.message.contains("☇÷"), "{}", err.message);
+    assert!(!err.message.contains("☇⟁"), "{}", err.message);
 }
 
 #[test]

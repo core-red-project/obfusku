@@ -60,6 +60,32 @@ impl Parser<'_> {
             return Ok(TypeRef::Base(base, span));
         }
         match self.peek().clone() {
+            // `˚ ▷ t` a cell and `☈` the exceptions, each spelled by the mark
+            // that makes one.
+            TokenKind::Mut => {
+                self.advance();
+                Ok(TypeRef::Named("˚".to_string(), span))
+            }
+            TokenKind::ExceptionDecl => {
+                self.advance();
+                Ok(TypeRef::Named("☈".to_string(), span))
+            }
+            // `[t]` an array, as its values are written.
+            TokenKind::LBracket => {
+                self.advance();
+                // `[]` alone names the type, as `⊨` wants it.
+                if self.eat(&TokenKind::RBracket) {
+                    return Ok(TypeRef::Named("[]".to_string(), span));
+                }
+                let element = self.parse_type_ref()?;
+                let end = self.expect(&TokenKind::RBracket, "']'")?;
+                let head = TypeRef::Named("[]".to_string(), span);
+                Ok(TypeRef::Apply(
+                    Box::new(head),
+                    Box::new(element),
+                    span.merge(end),
+                ))
+            }
             TokenKind::Ident(name) if starts_uppercase(&name) => {
                 self.advance();
                 Ok(TypeRef::Named(name, span))

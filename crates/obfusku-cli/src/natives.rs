@@ -57,6 +57,8 @@ pub fn load(fs_root: Option<&Path>, args: &[String]) -> Natives {
     let mut families = vec![
         process::load(args),
         streams::load(),
+        streams::net::load(),
+        streams::spawn::load(None),
         collections::load(),
         numeric::load(),
         text::load(),
@@ -169,16 +171,16 @@ mod tests {
         // `Failure`'s two-`Str`-field shape (`SEMANTIC_CORE.md` §15.2) —
         // this must stay in sync with `obfusku-typecheck::adt`'s
         // hard-registered `AdtInfo` for `Failure`.
-        let v = failure("EOF", "end of input");
+        let v = failure("⌁∅", "end of input");
         match &v {
             Value::Adt(a) => {
                 let (tag, args) = (&a.tag, &a.args);
-                assert_eq!(&**tag, "Failure");
+                assert_eq!(&**tag, "☇");
                 assert_eq!(args.len(), 2);
-                assert!(matches!(&args[0], Value::Str(s) if &**s == "EOF"));
+                assert!(matches!(&args[0], Value::Str(s) if &**s == "⌁∅"));
                 assert!(matches!(&args[1], Value::Str(s) if &**s == "end of input"));
             }
-            other => panic!("expected a Failure Adt value, got {other:?}"),
+            other => panic!("expected a ☇ Adt value, got {other:?}"),
         }
     }
 
@@ -251,10 +253,10 @@ mod tests {
         match &result {
             Err(Raised(Value::Adt(a))) => {
                 let (tag, args) = (&a.tag, &a.args);
-                assert_eq!(&**tag, "Failure");
-                assert!(matches!(&args[0], Value::Str(s) if &**s == "PermissionDenied"));
+                assert_eq!(&**tag, "☇");
+                assert!(matches!(&args[0], Value::Str(s) if &**s == "⌁⊘"));
             }
-            other => panic!("expected a PermissionDenied Failure, got {other:?}"),
+            other => panic!("expected a PermissionDenied ☇, got {other:?}"),
         }
     }
 
@@ -271,10 +273,10 @@ mod tests {
         match &result {
             Err(Raised(Value::Adt(a))) => {
                 let (tag, args) = (&a.tag, &a.args);
-                assert_eq!(&**tag, "Failure");
-                assert!(matches!(&args[0], Value::Str(s) if &**s == "PermissionDenied"));
+                assert_eq!(&**tag, "☇");
+                assert!(matches!(&args[0], Value::Str(s) if &**s == "⌁⊘"));
             }
-            other => panic!("expected a PermissionDenied Failure, got {other:?}"),
+            other => panic!("expected a PermissionDenied ☇, got {other:?}"),
         }
     }
 
@@ -315,10 +317,10 @@ mod tests {
         match &result {
             Err(Raised(Value::Adt(a))) => {
                 let (tag, args) = (&a.tag, &a.args);
-                assert_eq!(&**tag, "Failure");
-                assert!(matches!(&args[0], Value::Str(s) if &**s == "IOError"));
+                assert_eq!(&**tag, "☇");
+                assert!(matches!(&args[0], Value::Str(s) if &**s == "⌁⌬"));
             }
-            other => panic!("expected an IOError Failure, got {other:?}"),
+            other => panic!("expected an IOError ☇, got {other:?}"),
         }
     }
 
@@ -365,14 +367,14 @@ mod tests {
         match &result {
             Err(Raised(Value::Adt(a))) => {
                 let (tag, args) = (&a.tag, &a.args);
-                assert_eq!(&**tag, "Failure");
+                assert_eq!(&**tag, "☇");
                 assert!(
-                    matches!(&args[0], Value::Str(s) if &**s == "PermissionDenied"),
+                    matches!(&args[0], Value::Str(s) if &**s == "⌁⊘"),
                     "expected PermissionDenied for a genuine OS permission error, got {:?}",
                     args[0]
                 );
             }
-            other => panic!("expected a PermissionDenied Failure, got {other:?}"),
+            other => panic!("expected a PermissionDenied ☇, got {other:?}"),
         }
     }
 }

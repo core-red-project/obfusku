@@ -262,7 +262,7 @@ mod tests {
     #[test]
     fn a_recursive_type_terminates() {
         let list = TypeDecl {
-            tag: "List".into(),
+            tag: "⊘".into(),
             type_params: vec!["t".into()],
             variants: vec![
                 VariantDecl {
@@ -275,7 +275,7 @@ mod tests {
                     tag: "Cons".into(),
                     fields: vec![
                         CoreType::Param("t".into()),
-                        CoreType::Adt("List".into(), vec![CoreType::Param("t".into())]),
+                        CoreType::Adt("⊘".into(), vec![CoreType::Param("t".into())]),
                     ],
                     field_names: None,
                     span: span(),
@@ -284,7 +284,7 @@ mod tests {
             span: span(),
         };
         let mut c = super::super::Checker::new(AdtRegistry::build(&[list]).expect("builds"));
-        let ty = Type::Adt("List".into(), vec![Type::Int]);
+        let ty = Type::Adt("⊘".into(), vec![Type::Int]);
         c.require(ty, Constraint::Eq, span());
         assert!(c.finish().is_empty());
     }

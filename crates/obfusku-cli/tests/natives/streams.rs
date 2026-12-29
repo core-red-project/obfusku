@@ -71,7 +71,7 @@ fn removal_and_moves_cannot_escape_or_remove_the_root() {
         let src = format!("{body}\nresult ≔ 1\n❧");
         let out = run_in(tree.root(), &src);
         assert_eq!(out.status.code(), Some(1), "{body}: {out:?}");
-        assert!(String::from_utf8_lossy(&out.stderr).contains("PermissionDenied"));
+        assert!(String::from_utf8_lossy(&out.stderr).contains("⌁⊘"));
     }
 }
 

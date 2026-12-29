@@ -80,7 +80,24 @@ struct Parser<'a> {
 fn starts_uppercase(name: &str) -> bool {
     name == "⌭"
         || name.chars().next().is_some_and(|c| {
-            c.is_uppercase() || matches!(c, '⊘' | '⁝' | '⦰' | '⧫' | '✓' | '✗' | '⌑' | '➤' | '◇')
+            c.is_uppercase()
+                || matches!(
+                    c,
+                    '⊘' | '⁝'
+                        | '⦰'
+                        | '⧫'
+                        | '✓'
+                        | '✗'
+                        | '⌑'
+                        | '➤'
+                        | '◇'
+                        | '⍬'
+                        | '⍭'
+                        | '⧈'
+                        | '☇'
+                        | '⊶'
+                        | '⊸'
+                )
         })
 }
 

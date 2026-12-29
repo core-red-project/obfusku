@@ -144,7 +144,7 @@ fn result_ok_is_ambiently_available_and_pattern_matches() {
 #[test]
 fn result_err_is_ambiently_available_and_pattern_matches() {
     let f = write_temp(
-        "x : Result ▷ ⟁ ▷ ⌘ ≔ ✗(\"oops\")\n\
+        "x : ✓ ▷ ⟁ ▷ ⌘ ≔ ✗(\"oops\")\n\
          result ≔ ⟡ x {\n  ✓(n) → \"got value\"\n  ⟢ ✗(e) → e\n}\n\u{2767}\n",
     );
     let out = bin().arg("run").arg(f.path()).output().unwrap();

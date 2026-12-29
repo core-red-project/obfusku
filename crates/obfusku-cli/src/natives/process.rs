@@ -40,7 +40,7 @@ fn read_line() -> Result<Value, obfusku_runtime::eval::Raised> {
     let mut line = String::new();
     match std::io::stdin().lock().read_line(&mut line) {
         Ok(0) => Err(obfusku_runtime::eval::Raised(failure(
-            "EOF",
+            "⌁∅",
             "readLine: end of input",
         ))),
         Ok(_) => {

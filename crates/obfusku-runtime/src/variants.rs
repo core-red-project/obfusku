@@ -54,7 +54,7 @@ impl Table {
     fn builtin() -> Table {
         let mut t = Table::default();
         for (tag, _) in BUILTIN_EXCEPTIONS {
-            t.add("Exception", tag, None);
+            t.add("☈", tag, None);
         }
         t
     }
@@ -94,10 +94,10 @@ pub(crate) fn type_key(value: &Value) -> Option<Cow<'static, str>> {
         Value::Str(_) => Type::Str,
         Value::Bool(_) => Type::Bool,
         Value::Unit => Type::Unit,
-        Value::Array(_) => return Some(Cow::Borrowed("Array")),
-        Value::Map(_) => return Some(Cow::Borrowed("Map")),
-        Value::Set(_) => return Some(Cow::Borrowed("Set")),
-        Value::Hash(_) => return Some(Cow::Borrowed("Hash")),
+        Value::Array(_) => return Some(Cow::Borrowed("[]")),
+        Value::Map(_) => return Some(Cow::Borrowed("⍬")),
+        Value::Set(_) => return Some(Cow::Borrowed("⍭")),
+        Value::Hash(_) => return Some(Cow::Borrowed("⧈")),
         Value::Bytes(_) => return Some(Cow::Borrowed("⌭")),
         Value::Adt(adt) => {
             let found = TABLE.with(|t| t.borrow().variants.get(&*adt.tag).map(|v| v.adt.clone()));
@@ -116,7 +116,7 @@ pub fn register(decls: &[TypeDecl]) {
     TABLE.with(|t| {
         let mut t = t.borrow_mut();
         for td in decls {
-            if td.tag != "Exception" {
+            if td.tag != "☈" {
                 t.counts.remove(&td.tag);
                 t.variants.retain(|_, m| &*m.adt != td.tag.as_str());
             }
@@ -221,9 +221,9 @@ mod tests {
 
     #[test]
     fn the_builtin_exceptions_are_known_in_order() {
-        assert_eq!(ordinal("DivisionByZero"), Some(0));
-        assert_eq!(ordinal("IntegerOverflow"), Some(4));
-        assert_eq!(&*variant("Failure").unwrap().adt, "Exception");
+        assert_eq!(ordinal("☇÷"), Some(0));
+        assert_eq!(ordinal("☇⟁"), Some(4));
+        assert_eq!(&*variant("☇").unwrap().adt, "☈");
     }
 
     #[test]
@@ -267,11 +267,11 @@ mod tests {
 
     #[test]
     fn exception_only_gains_variants_and_keeps_ordinals() {
-        register(&[decl("Exception", &[("VmBoom", None)])]);
+        register(&[decl("☈", &[("VmBoom", None)])]);
         let first = ordinal("VmBoom");
-        register(&[decl("Exception", &[("VmBoom", None), ("VmBang", None)])]);
+        register(&[decl("☈", &[("VmBoom", None), ("VmBang", None)])]);
         assert_eq!(ordinal("VmBoom"), first);
         assert_eq!(ordinal("VmBang"), first.map(|o| o + 1));
-        assert_eq!(ordinal("DivisionByZero"), Some(0));
+        assert_eq!(ordinal("☇÷"), Some(0));
     }
 }

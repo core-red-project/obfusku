@@ -11,13 +11,10 @@ fn test_runs_each_file_in_isolation_and_reports_pass_and_fail() {
     );
     tree.write("p/main.obk", "r ≔ 1\n❧\n");
     tree.write("p/t/good.obk", "x ≔ 1 ✚ 1\n❧\n");
-    tree.write(
-        "p/t/bad.obk",
-        "x ≔ ⍴(☄ Failure(\"assertion\", \"nope\"))\n❧\n",
-    );
+    tree.write("p/t/bad.obk", "x ≔ ⍴(☄ ☇(\"assertion\", \"nope\"))\n❧\n");
     tree.write(
         "p/other/ignored.obk",
-        "x ≔ ⍴(☄ Failure(\"assertion\", \"never\"))\n❧\n",
+        "x ≔ ⍴(☄ ☇(\"assertion\", \"never\"))\n❧\n",
     );
     let out = bin()
         .arg("test")

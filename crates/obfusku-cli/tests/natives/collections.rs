@@ -87,7 +87,7 @@ fn a_huge_range_count_is_a_catchable_error_not_an_abort() {
 #[test]
 fn list_combinators_run_over_a_million_elements() {
     let tree = TempTree::new();
-    let src = "λbuild(i: ⟁, acc: List ▷ ⟁): List ▷ ⟁ → ⟡ (i ≡ 0) { ◉ → acc ⟢ ◎ → build(i ☠︎ 1, ⁝(i, acc)) }\n\
+    let src = "λbuild(i: ⟁, acc: ⊘ ▷ ⟁): ⊘ ▷ ⟁ → ⟡ (i ≡ 0) { ◉ → acc ⟢ ◎ → build(i ☠︎ 1, ⁝(i, acc)) }\n\
         ys ≔ ⟐(λ(n: ⟁) → n ✚ 1, build(1000000, ⊘))\n\
         result ≔ ⌽(λ(a: ⟁, n: ⟁) → a ✚ n, 0, ⌿(λ(n: ⟁) → (n ⌗ 2) ≡ 0, ys))\n❧";
     let out = run_in(tree.root(), src);

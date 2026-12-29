@@ -29,28 +29,25 @@ fn exception(tag: &str, args: Vec<Value>) -> Value {
 /// `span`.
 pub(super) fn err_value(span: Span, message: impl AsRef<str>) -> Value {
     mark_raise(span);
-    exception(
-        "InvalidOperation",
-        vec![Value::Str(Text::from(message.as_ref()))],
-    )
+    exception("☇∄", vec![Value::Str(Text::from(message.as_ref()))])
 }
 
 /// `DivisionByZero`, for integer `÷` and `⌗` by zero.
 pub(super) fn division_by_zero(span: Span) -> Value {
     mark_raise(span);
-    exception("DivisionByZero", Vec::new())
+    exception("☇÷", Vec::new())
 }
 
 /// `IntegerOverflow`, for a result outside `i64`.
 pub(super) fn integer_overflow(span: Span) -> Value {
     mark_raise(span);
-    exception("IntegerOverflow", Vec::new())
+    exception("☇⟁", Vec::new())
 }
 
 /// `NonExhaustiveMatch`. Defensive: the checker's exhaustiveness pass (§17)
 /// makes it unreachable for checked programs.
 pub(super) fn non_exhaustive_match() -> Value {
-    exception("NonExhaustiveMatch", Vec::new())
+    exception("☇⟡", Vec::new())
 }
 
 /// The recursion-limit error, anchored at the call that exceeded it.
@@ -72,7 +69,7 @@ mod tests {
     #[test]
     fn runtime_errors_are_invalid_operation_with_a_message() {
         let v = err_value(Span::default(), "boom");
-        assert_eq!(tag(&v), "InvalidOperation");
+        assert_eq!(tag(&v), "☇∄");
         assert!(matches!(&v, Value::Adt(a) if matches!(&a.args[0], Value::Str(s) if s == "boom")));
     }
 
@@ -85,9 +82,9 @@ mod tests {
         ] {
             assert!(matches!(&v, Value::Adt(a) if a.args.is_empty()));
         }
-        assert_eq!(tag(&division_by_zero(Span::default())), "DivisionByZero");
-        assert_eq!(tag(&integer_overflow(Span::default())), "IntegerOverflow");
-        assert_eq!(tag(&non_exhaustive_match()), "NonExhaustiveMatch");
+        assert_eq!(tag(&division_by_zero(Span::default())), "☇÷");
+        assert_eq!(tag(&integer_overflow(Span::default())), "☇⟁");
+        assert_eq!(tag(&non_exhaustive_match()), "☇⟡");
     }
 
     #[test]

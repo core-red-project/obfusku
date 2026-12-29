@@ -24,6 +24,12 @@ impl Printer {
                     });
                     return;
                 }
+                if matches!(&**constructor, TypeRef::Named(name, _) if name == "[]") {
+                    self.push_str("[");
+                    self.type_ref(argument);
+                    self.push_str("]");
+                    return;
+                }
                 self.type_ref(constructor);
                 self.spaced(PIPE);
                 // `▷` is left-associative: `Optional ▷ List ▷ ⟁` means
@@ -70,7 +76,7 @@ mod tests {
 
     #[test]
     fn a_tuple_type_argument_is_not_wrapped_twice() {
-        let source = "x: Array ▷ (⟁, ⌘) ≔ [(1, \"a\")]\n❧\n";
+        let source = "x: [(⟁, ⌘)] ≔ [(1, \"a\")]\n❧\n";
         assert_eq!(format_source(source), source);
     }
 
@@ -102,7 +108,7 @@ mod tests {
 
     #[test]
     fn nested_application_on_the_right_is_grouped() {
-        assert_eq!(annotation("Optional ▷ (List ▷ ⟁)"), "Optional ▷ (List ▷ ⟁)");
+        assert_eq!(annotation("⦰ ▷ (⊘ ▷ ⟁)"), "⦰ ▷ (⊘ ▷ ⟁)");
     }
 
     #[test]
